@@ -1,0 +1,128 @@
+---
+import Flags from '../components/Flags.astro';
+import '@fontsource-variable/schibsted-grotesk/wght.css';
+import '../styles/base.css';
+import '../styles/controls.css';
+import '../styles/home.css';
+import '../styles/project.css';
+import '../styles/tray.css';
+import '../styles/gallery.css';
+import '../styles/wide-tray.css';
+import '../styles/icons.css';
+import font from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
+import { profile, work } from '../data/profile';
+
+interface Props {
+  title?: string;
+  description?: string;
+  current?: 'projects';
+  /** The name of its picture in `public/share/`, which apps show for a link. */
+  share?: string;
+  /** Not for search engines, for example the page for an unknown address. */
+  hidden?: boolean;
+  /** The home page has the name in large type, so its header leaves it out. */
+  home?: boolean;
+}
+const { title, description = profile.description, current, home, share = 'home', hidden } = Astro.props;
+const fullTitle = title ? `${title} · ${profile.shortName}` : `${profile.shortName} · Software Engineer`;
+const address = (path: string) => new URL(path, Astro.site).href;
+/** Tells search engines who the site is about, and which other profiles are the same person. */
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name,
+  alternateName: profile.shortName,
+  url: address('/'),
+  jobTitle: work[0].positions[0].title,
+  worksFor: { '@type': 'Organization', name: work[0].place },
+  sameAs: profile.links.map((link) => link.href),
+};
+const nav = [
+  { label: 'About', href: '/#about' },
+  { label: 'Projects', href: '/#projects', id: 'projects' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d10" />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={address(Astro.url.pathname)} />}
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={profile.shortName} />
+    <meta property="og:url" content={address(Astro.url.pathname)} />
+    <meta property="og:image" content={address(`/share/${share}.png`)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={fullTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="author" content={profile.name} />
+    {home && <script is:inline type="application/ld+json" set:html={JSON.stringify(person)} />}
+    {/* Visitor statistics without cookies. The file exists only on Vercel. */}
+    {import.meta.env.VERCEL && <script is:inline defer src="/_vercel/insights/script.js"></script>}
+    <style is:inline>
+      /* Not in the style file, because Chrome sometimes shows a page before it reads this rule there. */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
+    <script is:inline>
+      // Ends with the movement from the page before, if there is one. This has to listen before the first frame.
+      window.arrival = new Promise((done) => {
+        if (!('onpagereveal' in window)) return done();
+        addEventListener('pagereveal', ({ viewTransition }) => (viewTransition ? viewTransition.finished.then(done, done) : done()), { once: true });
+      });
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top wrap">
+      {!home && <a class="name" href="/"><span>{profile.shortName}</span></a>}
+      <nav aria-label="Main" class="glide" data-glide>
+        {nav.map(({ label, href, id }) => (
+          <a href={href} aria-current={id && id === current ? 'true' : undefined}>{label}</a>
+        ))}
+        {profile.links.map(({ label, href, icon }) => (
+          <a class="icon" href={href} rel="me" aria-label={label} title={label}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d={icon} /></svg>
+          </a>
+        ))}
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="bottom wrap">
+      <p>{profile.shortName}<span>{profile.place}</span></p>
+      <Flags />
+      <ul>
+        {/* `scripts/email.ts` adds the address. */}
+        <li class="email" id="email"><a class="link" href="#email">Email</a></li>
+        {profile.links.map((link) => <li><a class="link" href={link.href} rel="me">{link.label}</a></li>)}
+      </ul>
+    </footer>
+    <script>
+      import { browserBars } from '../scripts/browser-bars';
+      import { email } from '../scripts/email';
+      import { glide } from '../scripts/glide';
+      import { icons } from '../scripts/icons';
+      browserBars();
+      icons();
+      email(document.querySelector<HTMLAnchorElement>('.email a')!);
+      document.querySelectorAll<HTMLElement>('[data-glide]').forEach(glide);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import ProjectBody from '../../components/ProjectBody.astro';
+import { allProjects } from '../../data/projects';
+
+export async function getStaticPaths() {
+  const projects = await allProjects();
+  return projects.map((project, i) => ({
+    params: { slug: project.id },
+    props: { project, next: projects[(i + 1) % projects.length] },
+  }));
+}
+const { project, next } = Astro.props;
+---
+
+<Base title={project.data.title} description={project.data.summary} current="projects" share={project.id}>
+  <div class="wrap narrow">
+    <canvas class="figure" data-figure={project.data.figure} aria-hidden="true"></canvas>
+    <ProjectBody project={project} heading="h1" />
+    <nav class="onward" aria-label="Projects">
+      <a class="button" href="/#projects">
+        <Icon name="list" />
+        All projects
+      </a>
+      <a class="button" href={`/projects/${next.id}/`}>
+        Next: {next.data.title}
+        <Icon name="next" />
+      </a>
+    </nav>
+  </div>
+</Base>
+
+<script>
+  import { Figure, load } from '../../scripts/figure';
+  import { galleries } from '../../scripts/gallery';
+  import { arrived } from '../../scripts/motion';
+
+  galleries();
+  const canvas = document.querySelector<HTMLCanvasElement>('.figure')!;
+  // It loads while the page arrives, and then it moves.
+  load(canvas.dataset.figure!);
+  arrived().then(() => new Figure(canvas).show(canvas.dataset.figure!));
+</script>

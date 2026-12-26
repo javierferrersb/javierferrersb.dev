@@ -1,0 +1,176 @@
+---
+import { getImage } from 'astro:assets';
+import { render, type CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
+import { linkIcon } from '../data/icons';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+  heading?: 'h1' | 'h2';
+}
+const { project, heading: Heading = 'h2' } = Astro.props;
+const Subheading = Heading === 'h1' ? 'h2' : 'h3';
+const { title, summary, period, context, built, details, links, shots, video } = project.data;
+const { Content } = await render(project);
+
+const SIZES = '90vw';
+const picture = (src: ImageMetadata) => getImage({ src, widths: [480, 800, 1200, 1600, 2000], format: 'webp' });
+const thumb = (src: ImageMetadata) => getImage({ src, width: 260, format: 'webp' });
+
+const pictures = await Promise.all(
+  shots.map(async ({ src, dark, alt }) => ({
+    alt,
+    light: await picture(src),
+    dark: dark && (await picture(dark)),
+    thumb: await thumb(src),
+    darkThumb: dark && (await thumb(dark)),
+  })),
+);
+const film = video && {
+  ...video,
+  poster: await getImage({ src: video.poster, width: 720, format: 'webp' }),
+  thumb: await thumb(video.poster),
+};
+const thumbs = [
+  ...(film ? [{ alt: film.alt, light: film.thumb, dark: undefined, film: true }] : []),
+  ...pictures.map((p) => ({ alt: p.alt, light: p.thumb, dark: p.darkThumb, film: false })),
+];
+const shotCount = pictures.length > 1 ? `${pictures.length} screenshots` : pictures.length === 1 ? 'screenshot' : '';
+const label = [film && 'video', shotCount].filter(Boolean).join(' and ');
+/** So that the date, the place and the group fit on one line on a phone. */
+const SHORT_PLACES: Record<string, string> = {
+  'The University of Texas at Austin': 'UT Austin',
+  'Universitat Politècnica de València': 'UPV',
+  'CDTM Valencia Hackathon': 'CDTM Hackathon',
+};
+const origin = (place?: string, group = project.data.label) => [period, place, group].filter(Boolean).join(' · ');
+/** The text next to the previews. */
+const TEXT = 'Gallery';
+/**
+ * As many previews as fit beside the text on one line, and the last of them tells how many more there are.
+ * All in `em`, so that larger text also leaves fewer previews. One preview needs 3.55em, and the text about half an em for each letter.
+ */
+const width = (count: number) => `${(count * 3.55 + TEXT.length * 0.51 + 2.1).toFixed(2)}em`;
+const reel = `[data-reel='${project.id}']`;
+const fits = [
+  ...thumbs.slice(1).map((_, i) => thumbs.length - 1 - i).map((count) => `@container reel (width < ${width(count + 1)}) {
+    ${reel} .thumb:nth-child(n + ${count + 1}) { display: none }
+    ${reel} .thumb:nth-child(${count}) .more { display: grid }
+    ${reel} .thumb:nth-child(${count}) svg { display: none }
+  }`),
+  // Not even one: only then the text takes two lines.
+  `@container reel (width < ${width(1)}) { ${reel} .reel-all { flex-shrink: 1 } }`,
+].join('\n');
+---
+
+<article class="project">
+  <header>
+    <Heading>{title}</Heading>
+    <p class:list={['muted', project.data.short && 'full']}>{summary}</p>
+    {project.data.short && <p class="muted short">{project.data.short}</p>}
+    <p class="meta">
+      <span class="full">{origin(context)}</span>
+      <span class="short">{origin(context && (SHORT_PLACES[context] ?? context), project.data.label?.replace('Group project', 'Group'))}</span>
+    </p>
+  </header>
+  {links.length > 0 && (
+    <ul class="actions">
+      {/* The arrows are only for a finger, on a phone where the row goes on. The Tab key gets to every link without them. */}
+      <li class="actions-more" aria-hidden="true">
+        <button type="button" tabindex="-1" data-scroll="-1"><Icon name="previous" /></button>
+      </li>
+      {links.map((link, i) => ({ ...link, icon: linkIcon(link), primary: i === 0 })).map(({ label, href, icon, primary }) => (
+        <li>
+          <a class:list={['button', { primary }]} href={href}>
+            <Icon name={icon} id={project.id} />
+            {label}
+          </a>
+        </li>
+      ))}
+      <li class="actions-more" aria-hidden="true">
+        <button type="button" tabindex="-1" data-scroll="1"><Icon name="next" /></button>
+      </li>
+    </ul>
+  )}
+  <div class="prose">
+    <Content />
+    <Subheading class="how">Technical details</Subheading>
+    <dl class="details">
+      {details.map(({ name, text }) => (
+        <div>
+          <dt>{name}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="built"><span>Built with</span> {built.join(', ')}</p>
+  </div>
+  {thumbs.length > 0 && <style is:inline set:html={fits} />}
+  {thumbs.length > 0 && (
+    <div class="reel" data-reel={project.id}>
+      {thumbs.map(({ alt, light, dark, film }, i) => (
+        <button type="button" class="thumb" data-open={i} aria-haspopup="dialog" aria-label={`${film ? 'Play' : 'Open'}: ${alt}`}>
+          <picture>
+            {dark && <source media="(prefers-color-scheme: dark)" srcset={dark.src} />}
+            <img src={light.src} alt="" width={light.attributes.width} height={light.attributes.height} />
+          </picture>
+          {film && <Icon name="play" still />}
+          {i < thumbs.length - 1 && <span class="more" aria-hidden="true">+{thumbs.length - 1 - i}</span>}
+        </button>
+      ))}
+      <button type="button" class="reel-all" data-open aria-haspopup="dialog">
+        <span>{TEXT}</span>
+        <Icon name="expand" />
+      </button>
+    </div>
+  )}
+  {thumbs.length > 0 && (
+    <dialog class="gallery" aria-label={`${title}: ${label}`}>
+      <div class="gallery-back"><div class="edge"></div><div class="edge"></div></div>
+      <button type="button" class="round gallery-close" data-gallery-close aria-label="Close the gallery">
+        <Icon name="close" />
+      </button>
+      <div class="slides" data-slides tabindex={thumbs.length > 1 ? 0 : undefined}>
+        {film && (
+          <div class="slide">
+            <div class="film" style={`--shape: ${film.poster.attributes.width} / ${film.poster.attributes.height}`}>
+              <video src={film.src} poster={film.poster.src} width={film.poster.attributes.width} height={film.poster.attributes.height} muted playsinline preload="none" aria-label={film.alt}></video>
+              <button type="button" class="play" data-play aria-label="Play the video">
+                <Icon name="play" still />
+              </button>
+            </div>
+          </div>
+        )}
+        {pictures.map(({ alt, light, dark }) => (
+          <picture class="slide">
+            {dark && <source media="(prefers-color-scheme: dark)" srcset={dark.srcSet.attribute} sizes={SIZES} />}
+            <img src={light.src} srcset={light.srcSet.attribute} sizes={SIZES} width={light.attributes.width} height={light.attributes.height} style={`--ratio: ${light.attributes.width / light.attributes.height}; --own: ${light.attributes.width}px`} alt={alt} loading="lazy" decoding="async" />
+          </picture>
+        ))}
+      </div>
+      {thumbs.length > 1 && (
+        <>
+          <button type="button" class="round gallery-step" data-step="-1" aria-label="Previous" aria-disabled="true">
+            <Icon name="previous" />
+          </button>
+          <button type="button" class="round gallery-step" data-step="1" aria-label="Next">
+            <Icon name="next" />
+          </button>
+        </>
+      )}
+      {thumbs.length > 1 && (
+        <div class="thumbs">
+          {thumbs.map(({ alt, light, dark, film }, i) => (
+            <button type="button" class="thumb" data-thumb={i} aria-label={`Show: ${alt}`} aria-current={i === 0 ? 'true' : undefined}>
+              <picture>
+                {dark && <source media="(prefers-color-scheme: dark)" srcset={dark.src} />}
+                <img src={light.src} alt="" width={light.attributes.width} height={light.attributes.height} />
+              </picture>
+              {film && <Icon name="play" still />}
+            </button>
+          ))}
+        </div>
+      )}
+    </dialog>
+  )}
+</article>

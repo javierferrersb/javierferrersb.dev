@@ -1,0 +1,255 @@
+/* The icons. While one has data-live, it plays its own animation once, and data-released is the same after a press. See scripts/icons.ts. */
+@property --turn {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+/*
+ * How far a part moves, how large it is and how it leans. The motion changes these, and never `translate`, `scale` or
+ * `rotate`: for those, the browser draws the part once and moves or stretches that picture, which is blurry until the
+ * end. With these it draws the part again in each frame.
+ */
+@property --move-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --move-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --size {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+@property --lean {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+[data-icon],
+[data-icon] :is(path, g),
+.thumb {
+  translate: var(--move-x) var(--move-y);
+  scale: var(--size);
+  rotate: var(--lean);
+}
+[data-icon] {
+  overflow: visible;
+}
+[data-icon] :is(path, g) {
+  transform-box: view-box;
+  transform-origin: center;
+}
+/* Each line of the globe is a half circle, seen from its side. At the edge it starts again on the other side. */
+.meridian {
+  transform: scaleX(sin(mod(var(--turn) + var(--at) + 90deg, 180deg) - 90deg));
+  stroke-width: 1.35px;
+  vector-effect: non-scaling-stroke;
+}
+.shaft {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+[data-icon='play'] {
+  overflow: hidden;
+}
+/* The lines of the list have different lengths. They grow to the full one, and a press makes them short. */
+.line-item {
+  stroke-dasharray: var(--rest) 2;
+}
+.tile {
+  transition: fill 200ms;
+}
+/* The tiles show their colors while the button is pointed at or pressed. */
+:is(a, button):active .tile {
+  fill: var(--tint);
+}
+@media (hover: hover) {
+  :is(a, button):hover .tile {
+    fill: var(--tint);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-icon],
+  [data-icon='expand'] path,
+  [data-icon='play'] path,
+  .shaft,
+  .thumb {
+    --bounce: cubic-bezier(0.34, 1.7, 0.64, 1);
+    transition:
+      --move-x 300ms var(--bounce),
+      --move-y 300ms var(--bounce),
+      --size 260ms var(--bounce),
+      stroke-dashoffset 260ms var(--glide),
+      opacity 120ms,
+      box-shadow 200ms;
+  }
+
+  .line-item {
+    transition: stroke-dasharray 280ms var(--glide) calc(var(--i) * 40ms);
+  }
+
+  /* The sphere turns. */
+  [data-live][data-icon='globe'] {
+    animation: turn 1300ms cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  /* The cat wags its tail. */
+  [data-live] .tail {
+    transform-origin: 9px 18px;
+    animation: wag 900ms ease-in-out;
+  }
+  [data-live] .cat {
+    animation: hop 900ms ease-in-out;
+  }
+  /* A pulse goes around the star, ray after ray. */
+  [data-live] .ray {
+    animation: ray 520ms ease-in-out calc(var(--i) * 45ms);
+  }
+  [data-live][data-icon='openai'] {
+    animation: spin 800ms cubic-bezier(0.5, 0, 0.2, 1);
+  }
+  /* The press pulls it back like a spring. Then it flies out, and the next one comes in. */
+  [data-released][data-icon='play'] path {
+    animation: launch 480ms;
+  }
+  @media (hover: hover) {
+    /* The arrow gets a shaft. */
+    :is(a, button):hover .shaft {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    :hover > [data-icon='play'] path {
+      --move-x: 2px;
+    }
+    :hover > [data-icon='list'] .line-item {
+      stroke-dasharray: 1 2;
+    }
+    :hover > [data-icon='previous'] {
+      --move-x: -1.5px;
+    }
+    :hover > [data-icon='next'] {
+      --move-x: 1.5px;
+    }
+    /* The X pulls in, and a press pulls it in further. The two arrows move out, and a press brings them together. */
+    :hover > [data-icon='close'] {
+      --size: 0.88;
+    }
+    :hover > [data-icon='expand'] path {
+      --move-x: 1px;
+      --move-y: -1px;
+      &:last-child {
+        --move-x: -1px;
+        --move-y: 1px;
+      }
+    }
+    .thumb:hover {
+      --move-y: -3px;
+      --size: 1.05;
+    }
+  }
+  /* A press is quick to go in, and bounces on the way out. */
+  :active > [data-icon],
+  .thumb:active {
+    --size: 0.82;
+    transition-duration: 90ms;
+  }
+  .thumb:active {
+    --move-x: 0px;
+    --move-y: 0px;
+    --size: 0.94;
+  }
+  :active > [data-icon='close'] {
+    --size: 0.72;
+  }
+  :active > [data-icon='expand'] {
+    --size: 1;
+  }
+  :active > [data-icon='expand'] path {
+    --move-x: -1.5px;
+    --move-y: 1.5px;
+    transition-duration: 90ms;
+    &:last-child {
+      --move-x: 1.5px;
+      --move-y: -1.5px;
+    }
+  }
+  :active > :is([data-icon='list'], [data-icon='play']) {
+    --size: 1;
+  }
+  :active > [data-icon='play'] path {
+    --move-x: -3.5px;
+    transition-duration: 90ms;
+  }
+  :active > [data-icon='list'] .line-item {
+    stroke-dasharray: 0.4 2;
+    transition-duration: 110ms;
+    transition-delay: 0s;
+  }
+  :active > [data-icon='previous'] {
+    --move-x: -5px;
+  }
+  :active > [data-icon='next'] {
+    --move-x: 5px;
+  }
+}
+
+@keyframes turn {
+  to {
+    --turn: 360deg;
+  }
+}
+@keyframes wag {
+  15% {
+    --lean: 42deg;
+  }
+  35% {
+    --lean: -30deg;
+  }
+  55% {
+    --lean: 34deg;
+  }
+  75% {
+    --lean: -16deg;
+  }
+}
+@keyframes hop {
+  25%,
+  65% {
+    --move-y: -0.8px;
+  }
+  45% {
+    --move-y: 0px;
+  }
+}
+@keyframes ray {
+  35% {
+    --size: 0.45;
+  }
+  70% {
+    --size: 1.18;
+  }
+}
+@keyframes spin {
+  from {
+    --lean: -180deg;
+  }
+}
+@keyframes launch {
+  0% {
+    --move-x: -3.5px;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  40% {
+    --move-x: 20px;
+    animation-timing-function: step-end;
+  }
+  40.1% {
+    --move-x: -24px;
+    animation-timing-function: cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+}

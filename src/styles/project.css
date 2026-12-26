@@ -1,0 +1,123 @@
+/* Dot pictures and project text */
+.figure {
+  display: block;
+  width: 100%;
+  height: 224px;
+}
+/* On the page that does not exist. The game in it needs some height, but must fit on a phone on its side. */
+.lost {
+  max-width: 560px;
+  height: clamp(190px, 58vw, min(360px, 74svh));
+  margin: 0 0 32px;
+}
+.project {
+  display: grid;
+  gap: 22px;
+}
+/* No row may make the project wider than the screen. */
+.project > * {
+  min-width: 0;
+}
+.project :is(h1, h2) {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.project header p {
+  margin-top: 4px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  /* The round ends open up the space at the sides, so equal numbers do not look equal. */
+  gap: 10px 6px;
+}
+/* The tray shows it on a phone. */
+.actions-more {
+  display: none;
+}
+/* The technical part: a name and its text, side by side where there is space. */
+.prose .how {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+.details {
+  container: details / inline-size;
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.prose > .details {
+  margin-top: 12px;
+}
+.details dt {
+  font-weight: 550;
+}
+.details dd {
+  margin: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+@container details (width >= 28em) {
+  .details div {
+    display: grid;
+    grid-template-columns: 7.5em minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+.prose .built {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.built span {
+  display: block;
+  color: var(--ink);
+  font-weight: 550;
+}
+/* The short texts are for the tray on a phone. */
+.project .short {
+  display: none;
+}
+.meta {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.project header .meta {
+  margin-top: 14px;
+}
+.project header .meta::before {
+  content: '';
+  width: 32px;
+  height: 1px;
+  margin-bottom: 12px;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.narrow {
+  max-width: calc(640px + 2 * var(--gutter));
+}
+.narrow .figure {
+  height: clamp(224px, 40vw, 320px);
+  margin-block: 12px 32px;
+}
+.narrow .project h1 {
+  font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.onward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 6px;
+  margin-top: 48px;
+}

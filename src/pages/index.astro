@@ -1,0 +1,107 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import ProjectRows from '../components/ProjectRows.astro';
+import ProjectBody from '../components/ProjectBody.astro';
+import { profile, work } from '../data/profile';
+import { allProjects } from '../data/projects';
+
+const projects = await allProjects();
+const personal = projects.filter((p) => p.data.group === 'personal');
+const university = projects.filter((p) => p.data.group === 'university');
+---
+
+<Base home>
+  <section class="hero" aria-labelledby="intro">
+    <canvas class="flag" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <h1 id="intro">{profile.shortName}</h1>
+      <p>Software Engineer</p>
+    </div>
+  </section>
+
+  <section class="wrap section" id="about" aria-labelledby="about-title">
+    <h2 id="about-title">About</h2>
+    <div class="prose">
+      <p class="opening">
+        I'm a software engineer in Madrid. I like building software that people actually use, and learning from great teams.
+      </p>
+      <p>
+        I'm originally from Valencia, where I did a master's in computer engineering at the Universitat Politècnica,
+        with an exchange year at The University of Texas at Austin.
+      </p>
+    </div>
+  </section>
+
+  <section class="wrap section" id="projects" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <ProjectRows projects={personal} />
+  </section>
+
+  <section class="wrap section" aria-labelledby="university-title">
+    <h2 id="university-title">University</h2>
+    <ProjectRows projects={university} />
+  </section>
+
+  <section class="wrap section" aria-labelledby="work-title">
+    <h2 id="work-title">Work</h2>
+    <ul class="rows">
+      {work.map(({ place, positions }) => (
+        <li class="job">
+          {positions.map(({ title, dates, text }, i) => (
+            <div class="row">
+              {i === 0 && <span class="row-title">{place}</span>}
+              <span class="row-note">{title}</span>
+              <span class="row-year">{dates}</span>
+              {text && <p class="row-text">{text}</p>}
+            </div>
+          ))}
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {projects.map((project) => (
+    <template data-project={project.id} data-figure={project.data.figure}>
+      <ProjectBody project={project} />
+    </template>
+  ))}
+
+  <dialog class="tray" tabindex="-1" aria-labelledby="tray-title">
+    <div class="tray-inner">
+      <canvas class="figure" aria-hidden="true"></canvas>
+      <div class="tray-content" data-content></div>
+      <div class="tray-bar">
+        <button type="button" class="round" data-previous aria-label="Previous project">
+          <Icon name="previous" />
+        </button>
+        <button type="button" class="round" data-next aria-label="Next project">
+          <Icon name="next" />
+        </button>
+        <span class="count" data-count aria-live="polite"></span>
+        <button type="button" class="button" data-close>
+          <Icon name="close" />
+          Close
+        </button>
+      </div>
+    </div>
+    <div class="edge" popover="manual" aria-hidden="true"></div>
+    <div class="edge" popover="manual" aria-hidden="true"></div>
+  </dialog>
+</Base>
+
+<script>
+  import { loadPictures } from '../scripts/figure';
+  import { flag } from '../scripts/flag';
+  import { galleries } from '../scripts/gallery';
+  import { arrived } from '../scripts/motion';
+  import { tray } from '../scripts/tray';
+
+  galleries();
+  arrived().then(() => flag(document.querySelector<HTMLCanvasElement>('.flag')!));
+  tray(document.querySelector<HTMLDialogElement>('.tray')!, [
+    ...document.querySelectorAll<HTMLAnchorElement>('a[data-slug]'),
+  ]);
+  // The page comes first. The pictures of the projects load after it.
+  addEventListener('load', () => setTimeout(loadPictures, 600));
+</script>

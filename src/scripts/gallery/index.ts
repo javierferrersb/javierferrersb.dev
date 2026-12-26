@@ -1,0 +1,210 @@
+import { limit } from '../math';
+import { hush, reducedMotion } from '../motion';
+import { flight, itemOf, warm } from './flight';
+import { swipe } from './swipe';
+import { zoom } from './zoom';
+
+/** Back to the poster and its play button. */
+function rewind(video: HTMLVideoElement) {
+  video.controls = false;
+  video.load();
+  video.parentElement!.querySelector<HTMLElement>('[data-play]')!.hidden = false;
+}
+
+const SLIDE = 180;
+const slideOf = (slides: Element) => Math.round(slides.scrollLeft / slides.clientWidth);
+
+/**
+ * Goes to a slide at once, and lets the pictures catch up from where you see them now.
+ * So the next key press never has to wait for this one.
+ */
+function go(slides: HTMLElement, index: number) {
+  const items = [...slides.children].map(itemOf);
+  const next = limit(index, 0, items.length - 1);
+  const shift = new DOMMatrix(getComputedStyle(items[0]).transform).m41;
+  const before = slides.scrollLeft;
+  slides.scrollTo({ left: next * slides.clientWidth, behavior: 'instant' });
+  const offset = shift + slides.scrollLeft - before;
+  if (reducedMotion.matches || !offset) return;
+  items.forEach((item) => {
+    item.getAnimations().forEach((animation) => animation.cancel());
+    item.animate({ transform: [`translateX(${offset}px)`, 'none'] }, { duration: SLIDE, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  });
+}
+
+function open(button: HTMLElement, pressed: MouseEvent) {
+  const project = button.closest('.project')!;
+  const previews = [...project.querySelectorAll<HTMLElement>('.reel .thumb')];
+  const index = Number(button.dataset.open);
+  const gallery = project.querySelector<HTMLDialogElement>('dialog.gallery')!;
+  const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
+  let current: ReturnType<typeof flight> | undefined;
+  let closing = false;
+
+  const closed = () => {
+    previews.forEach((preview) => (preview.style.visibility = ''));
+    if (gallery.open) gallery.close();
+    delete gallery.dataset.flying;
+    current?.clear();
+    zoomed.clear();
+    pull.reset();
+    gallery.querySelectorAll('video').forEach((video) => video.currentTime > 0 && rewind(video));
+    hush(0);
+  };
+  /** `fall` is how far the picture still goes down, after a swipe. */
+  const close = (fall = 0) => {
+    if (closing) return;
+    closing = true;
+    const from = zoomed.clear();
+    gallery.dataset.flying = '';
+    gallery.querySelectorAll('video').forEach((video) => video.pause());
+    if (reducedMotion.matches) return closed();
+    [...slides.children].forEach((slide) => itemOf(slide).getAnimations().forEach((animation) => animation.cancel()));
+    if (current?.given) {
+      current.clear();
+      current = undefined;
+    }
+    current ??= flight(gallery, previews, slideOf(slides));
+    current.close(fall, from).then(closed, closed);
+  };
+  const pull = swipe(gallery, slides, close);
+  const zoomed = zoom(gallery, () => close());
+  gallery.oncancel = (event) => {
+    event.preventDefault();
+    if (!zoomed.key('Escape')) close();
+  };
+  /** A change of picture during the opening ends the opening. */
+  const turn = (to: number) => {
+    if (closing) return;
+    current?.clear();
+    current = undefined;
+    delete gallery.dataset.flying;
+    go(slides, to);
+  };
+  gallery.onclick = (event) => {
+    const target = event.target as Element;
+    if (current && !current.given && !closing) {
+      // Still in the opening. A second click in the same place is for the picture, whatever flies by there.
+      const { clientX: x, clientY: y } = event;
+      const again = event.detail > 0 && Math.hypot(x - pressed.clientX, y - pressed.clientY) < 10;
+      const other = target.closest<HTMLElement>('button');
+      // The picture counts where it is now, and where it lands.
+      const onPicture = [itemOf(slides.children[index]), gallery.querySelector('.flyer')!].some((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return x >= left && x <= right && y >= top && y <= bottom;
+      });
+      if (again || (other ? other.dataset.thumb === String(index) : onPicture)) {
+        const image = slides.children[index].querySelector<HTMLImageElement>(':scope > img');
+        if (!image) return;
+        const place = current.give();
+        delete gallery.dataset.flying;
+        return zoomed.open(image, event, place);
+      }
+      if (!other) return close();
+    }
+    // A picture that two fingers already made larger stays as it is.
+    if (target.matches('.slide > img') && !('flying' in gallery.dataset) && (visualViewport?.scale ?? 1) < 1.01) return zoomed.open(target as HTMLImageElement, event);
+    const thumb = target.closest<HTMLElement>('[data-thumb]');
+    if (thumb) turn(Number(thumb.dataset.thumb));
+    const step = target.closest<HTMLElement>('[data-step]');
+    if (step) turn(slideOf(slides) + Number(step.dataset.step));
+    // Outside the picture.
+    const outside = !target.closest('.film, img, button');
+    if (outside || target.closest('[data-gallery-close]')) close();
+  };
+  // On the way down, because a playing video would keep the arrow keys for itself.
+  const keys = (event: KeyboardEvent) => {
+    const { key } = event;
+    // Escape comes as a `cancel` of the dialog.
+    if (key !== 'Escape' && zoomed.key(key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (key === 'Enter' && event.target === slides && !('flying' in gallery.dataset)) {
+      const image = slides.children[slideOf(slides)].querySelector<HTMLImageElement>(':scope > img');
+      if (image) zoomed.open(image);
+      return;
+    }
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[key];
+    if (!by) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if ((event.target as Element).closest('video')) slides.focus({ preventScroll: true });
+    turn(slideOf(slides) + by);
+  };
+  gallery.addEventListener('keydown', keys, true);
+  // Also when the browser's back button closes it.
+  gallery.onclose = () => {
+    gallery.removeEventListener('keydown', keys, true);
+    previews.forEach((preview) => (preview.style.visibility = ''));
+    zoomed.clear();
+    pull.stop();
+  };
+
+  // Nothing behind the gallery has to move while it covers the page.
+  hush(Infinity);
+  if (!reducedMotion.matches) gallery.dataset.flying = '';
+  warm(project);
+  gallery.showModal();
+  slides.scrollLeft = index * slides.clientWidth;
+  // A press on the video's own preview is a press on play.
+  const start = () => {
+    if (button.matches('.thumb')) slides.children[index].querySelector<HTMLElement>('[data-play]:not([hidden])')?.click();
+  };
+  if (reducedMotion.matches) return start();
+  current = flight(gallery, previews, index);
+  current
+    .open()
+    .then(() => (closing ? undefined : current?.land()))
+    .then(
+      () => {
+        if (closing || !current) return;
+        current = undefined;
+        delete gallery.dataset.flying;
+        start();
+      },
+      () => {},
+    );
+}
+
+/** The project galleries: the previews below a project open them, the ones inside choose the slide, and videos start from their play button. */
+export function galleries() {
+  document.addEventListener('pointerover', ({ target }) => {
+    const reel = (target as Element).closest('.reel');
+    if (reel) warm(reel.parentElement!);
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element;
+
+    const opener = target.closest<HTMLElement>('[data-open]');
+    if (opener) open(opener, event);
+
+    const button = target.closest<HTMLButtonElement>('[data-play]');
+    const video = button?.parentElement?.querySelector('video');
+    if (!button || !video) return;
+    button.hidden = true;
+    video.controls = true;
+    video.focus({ preventScroll: true });
+    video.onended = () => rewind(video);
+    video.play().catch(() => (button.hidden = false));
+  });
+
+  // Scroll events do not bubble, but they can be caught on the way down.
+  document.addEventListener(
+    'scroll',
+    ({ target }) => {
+      if (!(target instanceof HTMLElement) || !target.matches('[data-slides]')) return;
+      const current = slideOf(target);
+      const thumbs = target.closest('.gallery')!.querySelectorAll('[data-thumb]');
+      if (thumbs[current]?.hasAttribute('aria-current')) return;
+      thumbs.forEach((thumb, i) => (i === current ? thumb.setAttribute('aria-current', 'true') : thumb.removeAttribute('aria-current')));
+      // Not `disabled`: that would take the focus away, and the arrow keys with it.
+      target.closest('.gallery')!.querySelectorAll<HTMLElement>('[data-step]').forEach((step) => {
+        step.ariaDisabled = String(!thumbs[current + Number(step.dataset.step)]);
+      });
+      target.querySelectorAll('video').forEach((video) => target.children[current].contains(video) || video.pause());
+    },
+    { capture: true, passive: true },
+  );
+}
