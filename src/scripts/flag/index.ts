@@ -1,5 +1,5 @@
 import { limit, smooth } from '../math';
-import { onSchemeChange, quiet, reducedMotion } from '../motion';
+import { onSchemeChange, phone, quiet, reducedMotion } from '../motion';
 import { webgl } from './webgl';
 
 export interface Grid {
@@ -20,6 +20,8 @@ export interface Painter {
   color(): void;
   /** `front` is how far the flag has unrolled. */
   draw(time: number, front: number): void;
+  /** Uses the processor, so it waits while something large moves. */
+  slow?: boolean;
 }
 
 const INTRO = 1500;
@@ -62,7 +64,7 @@ export async function flag(canvas: HTMLCanvasElement) {
   let height = 0;
   let frame = 0;
   let last = 0;
-  /** Time spent in quiet moments, so that the flag goes on from where it stopped. */
+  /** Time spent waiting, so that the flag goes on from where it stopped. */
   let skipped = 0;
   let visible = true;
   const born = performance.now();
@@ -82,11 +84,13 @@ export async function flag(canvas: HTMLCanvasElement) {
     draw();
   };
 
+  /** An open gallery covers the whole page. While it opens and closes, the flag shows behind it. */
+  const covered = () => document.querySelector('.gallery[open]:not([data-flying])') !== null;
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     // At most 60 frames per second, also on faster screens.
     if (now - last < 15) return;
-    if (quiet(now)) {
+    if (phone.matches || painter.slow ? quiet(now) : covered()) {
       skipped += now - last;
       last = now;
       return;
