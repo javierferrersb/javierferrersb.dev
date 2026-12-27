@@ -119,8 +119,10 @@ const nav = [
       import { email } from '../scripts/email';
       import { glide } from '../scripts/glide';
       import { icons } from '../scripts/icons';
+      import { tabIcon } from '../scripts/tab-icon';
       browserBars();
       icons();
+      tabIcon();
       email(document.querySelector<HTMLAnchorElement>('.email a')!);
       document.querySelectorAll<HTMLElement>('[data-glide]').forEach(glide);
     </script>

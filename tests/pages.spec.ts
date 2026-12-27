@@ -319,6 +319,24 @@ test('the site has its icon for tabs, older browsers and the home screen', async
   }
 });
 
+test('the icon in the tab changes with the dark mode, without a reload', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const link = page.locator('link[rel="icon"][type="image/svg+xml"]');
+  await expect(link).toHaveAttribute('href', '/favicon.svg');
+  for (const [colorScheme, blue] of [['dark', '#7ea6ff'], ['light', '#1f5cff']] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(link).toHaveAttribute('href', `/favicon-${colorScheme}.svg`);
+    const [now, first] = await link.evaluate((el: HTMLLinkElement) =>
+      Promise.all([el.href, '/favicon.svg'].map(async (path) => (await fetch(path)).text())),
+    );
+    expect(now).toContain(`fill="${blue}"`);
+    // The same dots and the same blue as the icon that the page starts with
+    expect(first).toContain(blue);
+    expect(now.match(/<circle[^>]*>/g)).toEqual(first.match(/<circle[^>]*>/g));
+  }
+});
+
 test('Android finds its icons, and can cut one into a circle', async ({ page }) => {
   await page.goto('/');
   const { name, icons } = await page.evaluate(async () => {
