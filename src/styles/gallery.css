@@ -120,13 +120,17 @@
   background: var(--hover);
 }
 /* The copy that flies between a preview and its slide */
-.flyer {
+.sky {
   position: fixed;
   z-index: 1;
+  will-change: transform;
+  pointer-events: none;
+}
+.flyer {
+  position: absolute;
   overflow: hidden;
   transform-origin: 0 0;
   will-change: transform;
-  pointer-events: none;
 }
 .flyer > * {
   display: block;

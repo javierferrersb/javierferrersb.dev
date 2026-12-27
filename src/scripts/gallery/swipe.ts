@@ -26,8 +26,11 @@ export function swipe(gallery: HTMLElement, slides: HTMLElement, close: (fall: n
     const part = Math.min(1, y / 400);
     return { transform: `translateY(${y}px) scale(${1 - 0.2 * part})`, opacity: String(1 - 0.7 * part) };
   };
+  /** While the picture still opens, its copy moves with the slides. */
+  const moving = () => [slides, ...gallery.querySelectorAll<HTMLElement>('.sky')];
   const reset = () => {
-    slides.style.transform = slides.style.zIndex = back.style.opacity = '';
+    moving().forEach(({ style }) => (style.transform = style.zIndex = ''));
+    back.style.opacity = '';
     way = 'side';
     pulled = 0;
   };
@@ -37,14 +40,14 @@ export function swipe(gallery: HTMLElement, slides: HTMLElement, close: (fall: n
     reset();
     if (!moved || reducedMotion.matches) return;
     const timing = { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
-    slides.animate({ transform: [transform, 'none'] }, timing);
+    moving().forEach((element) => element.animate({ transform: [transform, 'none'] }, timing));
     back.animate({ opacity: [opacity, '1'] }, timing);
   };
 
   gallery.ontouchstart = (event) => {
     // A second finger makes the picture larger, and then one finger moves it around.
     if (event.touches.length > 1) return settle();
-    if ('flying' in gallery.dataset || (visualViewport?.scale ?? 1) > 1.01) return;
+    if (gallery.dataset.flying === 'home' || (visualViewport?.scale ?? 1) > 1.01) return;
     const { clientX: x, clientY: y } = event.touches[0];
     way = 'open';
     start = { x, y };
@@ -69,9 +72,11 @@ export function swipe(gallery: HTMLElement, slides: HTMLElement, close: (fall: n
     last = { y, at: event.timeStamp };
     pulled = Math.max(0, y - start.y);
     const { transform, opacity } = place(pulled);
-    slides.style.transform = transform;
-    // In front of the previews.
-    slides.style.zIndex = '3';
+    moving().forEach(({ style }) => {
+      style.transform = transform;
+      // In front of the previews.
+      style.zIndex = '3';
+    });
     back.style.opacity = opacity;
   };
   gallery.addEventListener('touchmove', move, { passive: false });

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { drag, expect, gallery, middle, openGallery, openProject, still, tap, test, tray } from './page';
 
 const current = '[data-thumb][aria-current]';
@@ -67,6 +68,80 @@ test('a swipe to the side changes the picture', async ({ page, browserName, view
   const { width, height } = viewport!;
   await drag(page, { x: width * 0.85, y: height / 2 }, { x: -width * 0.7 });
   await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '1');
+});
+
+/** Opens a gallery and stops it in the middle of the opening, so that a slow computer has the same time for a swipe. */
+async function halfOpen(page: Page, index = 0) {
+  await openProject(page, 'fluenttasks');
+  await page.evaluate((index) => {
+    document.querySelectorAll<HTMLElement>('dialog.tray[open] .reel .thumb')[index].click();
+    const gallery = document.querySelector('dialog.gallery[open]')!;
+    gallery.getAnimations({ subtree: true }).forEach((animation) => {
+      animation.pause();
+      // Before the end of the shortest one, which would be gone after that.
+      animation.currentTime = 150;
+    });
+  }, index);
+}
+const goOn = (page: Page) =>
+  page.evaluate(() => document.querySelector('dialog.gallery[open]')?.getAnimations({ subtree: true }).forEach((animation) => animation.play()));
+
+for (const [way, from, to] of [['left', 0, 1], ['right', 1, 0]] as const)
+  test(`a swipe to the ${way} while the picture opens takes it along`, async ({ page, browserName, viewport }) => {
+    test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+    await halfOpen(page, from);
+    const { height } = viewport!;
+    const width = await gallery(page).locator('.slides').evaluate((slides) => slides.clientWidth);
+    const side = from - to;
+    const flyer = page.locator('.flyer');
+    const before = (await flyer.boundingBox())!;
+    await drag(page, { x: width * (0.5 - 0.35 * side), y: height / 2 }, { x: width * 0.7 * side });
+    await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', String(to));
+    // It leaves the screen with its slide, and does not stay over the next one.
+    await expect.poll(async () => Math.abs((await flyer.boundingBox())!.x - before.x - width * side)).toBeLessThan(1);
+    await goOn(page);
+    await still(page);
+    await expect(flyer).toHaveCount(0);
+    await expect(gallery(page).locator('.slide img').nth(to)).toBeInViewport({ ratio: 0.9 });
+    // It closes from the picture that shows now, and all previews are back.
+    await page.keyboard.press('Escape');
+    await expect(gallery(page)).toHaveCount(0);
+    await expect(tray(page).locator('.reel .thumb').first()).toBeVisible();
+  });
+
+test('a swipe down while the picture opens moves it, and closes the gallery', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+  await halfOpen(page);
+  const from = await middle(gallery(page).locator('.slides'));
+  const lowest = () =>
+    page.evaluate(() => {
+      const flyer = document.querySelector('.flyer')!;
+      const top = flyer.getBoundingClientRect().top;
+      const seen = window as unknown as { low: number };
+      seen.low = 0;
+      const look = () => {
+        if (!flyer.isConnected) return;
+        seen.low = Math.max(seen.low, flyer.getBoundingClientRect().top - top);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  await lowest();
+  // A short one lets it go back and open.
+  await drag(page, from, { y: 60 });
+  expect(await page.evaluate(() => (window as unknown as { low: number }).low)).toBeGreaterThan(25);
+  await goOn(page);
+  await still(page);
+  await expect(gallery(page).locator('.slide img').first()).toBeInViewport({ ratio: 0.9 });
+  await page.keyboard.press('Escape');
+  await expect(gallery(page)).toHaveCount(0);
+  await still(page);
+
+  await halfOpen(page);
+  await drag(page, from, { y: 150 });
+  await expect(gallery(page)).toHaveCount(0);
+  await expect(page.locator('.flyer')).toHaveCount(0);
+  await expect(tray(page).locator('.reel .thumb').first()).toBeVisible();
 });
 
 for (const slug of ['fluenttasks', 'quizify'])

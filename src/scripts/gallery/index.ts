@@ -56,12 +56,13 @@ function open(button: HTMLElement, pressed: MouseEvent) {
     if (closing) return;
     closing = true;
     const from = zoomed.clear();
-    gallery.dataset.flying = '';
+    gallery.dataset.flying = 'home';
     gallery.querySelectorAll('video').forEach((video) => video.pause());
     if (reducedMotion.matches) return closed();
     [...slides.children].forEach((slide) => itemOf(slide).getAnimations().forEach((animation) => animation.cancel()));
-    if (current?.given) {
-      current.clear();
+    // The opening was for another picture if someone swiped to the side.
+    if (current?.given || slideOf(slides) !== index) {
+      current?.clear();
       current = undefined;
     }
     current ??= flight(gallery, previews, slideOf(slides));
@@ -83,7 +84,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   };
   gallery.onclick = (event) => {
     const target = event.target as Element;
-    if (current && !current.given && !closing) {
+    if (current && !current.given && !closing && slideOf(slides) === index) {
       // Still in the opening. A second click in the same place is for the picture, whatever flies by there.
       const { clientX: x, clientY: y } = event;
       const again = event.detail > 0 && Math.hypot(x - pressed.clientX, y - pressed.clientY) < 10;
@@ -150,7 +151,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   slides.scrollLeft = index * slides.clientWidth;
   // A press on the video's own preview is a press on play.
   const start = () => {
-    if (button.matches('.thumb')) slides.children[index].querySelector<HTMLElement>('[data-play]:not([hidden])')?.click();
+    if (button.matches('.thumb') && slideOf(slides) === index) slides.children[index].querySelector<HTMLElement>('[data-play]:not([hidden])')?.click();
   };
   if (reducedMotion.matches) return start();
   current = flight(gallery, previews, index);
