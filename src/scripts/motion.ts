@@ -20,8 +20,10 @@ export const quiet = (now: number) => now < quietUntil;
 
 type RGB = [number, number, number];
 
+export const isDark = () => darkScheme.matches;
+
 export const palette = () =>
-  darkScheme.matches
+  isDark()
     ? { low: [30, 44, 92] as RGB, high: [126, 166, 255] as RGB, grid: 'rgb(33 37 46)' }
     : { low: [196, 201, 212] as RGB, high: [31, 92, 255] as RGB, grid: 'rgb(231 234 240)' };
 
