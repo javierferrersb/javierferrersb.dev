@@ -1,0 +1,202 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0c0d10);
+  --raised: light-dark(#ffffff, #15171c);
+  --ink: light-dark(#14161a, #eceef2);
+  --muted: light-dark(#5f6570, #9aa1ad);
+  --line: light-dark(#e6e8ec, #24272e);
+  --hover: light-dark(#f2f4f8, #181b21);
+  /* The background with the shade of the tray over it. */
+  --shaded: light-dark(#bdbec2, #050506);
+  --blue: light-dark(#1f5cff, #7ea6ff);
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Also clear of the notch of a phone on its side. */
+  --gutter: max(clamp(20px, 5vw, 48px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --top: max(20px, env(safe-area-inset-top));
+  --label: 200px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--glide);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+  /* Two quick taps are two taps, and do not zoom. Two fingers still do. */
+  touch-action: manipulation;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+body {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  flex: 1;
+}
+/*
+ * Safari paints the top and the bottom of the phone with the background colour of the body. So this colour
+ * follows what is open, and the page has its own background above it. The shade over the page is a part of
+ * the page, and not the backdrop of the tray, because Safari sometimes adds a backdrop to its colour.
+ */
+body::before,
+body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+body::before {
+  z-index: -1;
+  background: var(--bg);
+}
+body::after {
+  z-index: 4;
+  background: light-dark(rgb(20 24 36 / 0.28), rgb(0 0 0 / 0.6));
+  opacity: 0;
+  transition: opacity 300ms;
+}
+body:has(.tray[open]) {
+  background: var(--shaded);
+}
+body:has(.tray[open])::after {
+  opacity: 1;
+}
+body:has(.gallery[open]) {
+  background: light-dark(#f2f4f8, #23272f);
+}
+/*
+ * Safari looks 4 pixels inside the top and the bottom of the screen for something fixed, and gives its colour
+ * to the bars. It would find the tray on its way up, and keep that colour. It always reads a strip again. The
+ * strip has to be more than 10 pixels high. The clip keeps its colour from being painted.
+ */
+.edge {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--shaded);
+  background-clip: text;
+  pointer-events: none;
+}
+.edge + .edge {
+  inset: auto 0 0;
+}
+.edge::backdrop,
+.tray:not([open]) > .edge {
+  display: none;
+}
+.gallery-back .edge {
+  background-color: var(--hover);
+}
+h1,
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: 550;
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+/* Pictures and controls are not text, so a selection leaves them out. */
+canvas,
+img,
+video,
+svg,
+button,
+.button,
+.skip,
+.top nav,
+.gallery {
+  user-select: none;
+  -webkit-user-select: none;
+}
+::selection {
+  background: var(--blue);
+  color: var(--bg);
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.wrap {
+  width: 100%;
+  max-width: calc(1080px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.muted {
+  color: var(--muted);
+}
+.link {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color 200ms;
+}
+.skip {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  top: -60px;
+  z-index: 5;
+  padding: 10px 16px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+}
+.skip:focus {
+  top: max(12px, env(safe-area-inset-top));
+}
+
+/* The top of a page without a picture */
+.page-head {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding-top: clamp(40px, 8vw, 96px);
+}
+.page-head h1 {
+  font-size: clamp(2rem, 1.2rem + 3.2vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.032em;
+}
+.lead {
+  color: var(--muted);
+}
+.page-head .button {
+  margin-top: 16px;
+}

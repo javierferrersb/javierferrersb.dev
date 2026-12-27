@@ -1,0 +1,369 @@
+import { drag, expect, gallery, middle, openGallery, openProject, still, tap, test, tray } from './page';
+
+const current = '[data-thumb][aria-current]';
+
+for (const slug of ['fluenttasks', 'dotworkout']) {
+  test(`the arrows go through ${slug}`, async ({ page }) => {
+    await openGallery(page, slug);
+    const box = gallery(page);
+    const last = (await box.locator('[data-thumb]').count()) - 1;
+    const [back, next] = [box.locator('[data-step="-1"]'), box.locator('[data-step="1"]')];
+    // One press more than there are pictures: it must stay on the last one, and stay open.
+    for (let i = 1; i <= last + 1; i++) {
+      await tap(page, next);
+      await expect(box.locator(current)).toHaveAttribute('data-thumb', String(Math.min(i, last)));
+    }
+    for (let i = last - 1; i >= -1; i--) {
+      await tap(page, back);
+      await expect(box.locator(current)).toHaveAttribute('data-thumb', String(Math.max(i, 0)));
+    }
+    await expect(box).toBeVisible();
+  });
+}
+
+test('the previews and the keys choose a picture', async ({ page }) => {
+  await openGallery(page, 'fluenttasks');
+  const box = gallery(page);
+  await tap(page, box.locator('[data-thumb="2"]'));
+  await expect(box.locator(current)).toHaveAttribute('data-thumb', '2');
+  await page.keyboard.press('ArrowLeft');
+  await expect(box.locator(current)).toHaveAttribute('data-thumb', '1');
+});
+
+test('the close button, Escape and a tap outside close only the gallery', async ({ page }) => {
+  await openGallery(page, 'fluenttasks');
+  const closed = async () => {
+    await expect(gallery(page)).toHaveCount(0);
+    await expect(tray(page)).toBeVisible();
+    await still(page);
+  };
+  await tap(page, gallery(page).locator('[data-gallery-close]'));
+  await closed();
+  await page.locator('.reel-all').click();
+  await still(page);
+  await page.keyboard.press('Escape');
+  await closed();
+  await page.locator('.reel-all').click();
+  await still(page);
+  await page.touchscreen.tap(8, 8);
+  await closed();
+});
+
+test('a swipe down closes the gallery, and a short one does not', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+  await openGallery(page, 'fluenttasks');
+  const from = await middle(gallery(page).locator('.slides'));
+  await drag(page, from, { y: 40 });
+  await still(page);
+  await expect(gallery(page)).toBeVisible();
+  await drag(page, from, { y: 150 });
+  await expect(gallery(page)).toHaveCount(0);
+  await expect(tray(page)).toBeVisible();
+});
+
+test('a swipe to the side changes the picture', async ({ page, browserName, viewport }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+  await openGallery(page, 'fluenttasks');
+  const { width, height } = viewport!;
+  await drag(page, { x: width * 0.85, y: height / 2 }, { x: -width * 0.7 });
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '1');
+});
+
+for (const slug of ['fluenttasks', 'quizify'])
+  test(`the previews of ${slug} land in their own shape`, async ({ page }) => {
+    await openGallery(page, slug);
+    const shapes = (previews: string) =>
+      page.locator(previews).evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ width, height }) => width / height));
+    const home = await shapes('dialog.tray .reel .thumb');
+    const row = await shapes('dialog.gallery[open] [data-thumb]');
+    expect(row).toHaveLength(home.length);
+    row.forEach((shape) => expect(shape).toBeCloseTo(home[0], 1));
+  });
+
+test('the previews that do not fit are a number on the last one, and the text stays on one line', async ({ page }) => {
+  await openProject(page, 'quizify');
+  const reel = tray(page).locator('.reel');
+  const previews = reel.locator('.thumb');
+  const all = await previews.count();
+  const shown = await previews.filter({ visible: true }).count();
+  expect(shown).toBeGreaterThan(0);
+  const more = reel.locator('.more').filter({ visible: true });
+  await expect(more).toHaveText(shown < all ? [`+${all - shown}`] : []);
+  const text = reel.getByText('Gallery', { exact: true });
+  expect(await text.evaluate((element) => element.getClientRects().length && element.getBoundingClientRect().height)).toBeLessThan(30);
+  expect(await reel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  // The hidden ones are in the gallery.
+  await reel.locator('.reel-all').click();
+  await still(page);
+  await expect(gallery(page).locator('[data-thumb]').filter({ visible: true })).toHaveCount(all);
+});
+
+test('the picture is sharp while it opens', async ({ page }) => {
+  await openProject(page, 'fluenttasks');
+  // The large pictures are prepared a moment after the project is there.
+  await page.waitForTimeout(2000);
+  const { copy, needed } = await page.evaluate(() => {
+    document.querySelector<HTMLElement>('dialog.tray[open] .reel-all')!.click();
+    const flyer = document.querySelector<HTMLElement>('.flyer')!;
+    const own = Number(document.querySelector('dialog.gallery[open] .slide img')!.getAttribute('width'));
+    return {
+      copy: flyer.querySelector('canvas')?.width ?? 0,
+      needed: Math.min(own, Math.floor(parseFloat(flyer.style.width) * devicePixelRatio)),
+    };
+  });
+  expect(copy).toBeGreaterThanOrEqual(needed);
+});
+
+test('a press on a picture makes it large, and the next press or Escape puts it back', async ({ page }) => {
+  await openGallery(page, 'fluenttasks');
+  const picture = gallery(page).locator('.slide img').first();
+  const large = gallery(page).locator('.zoom img');
+  const { width } = (await picture.boundingBox())!;
+  const size = async () => (await large.boundingBox())!.width / width;
+  await tap(page, picture);
+  await expect.poll(size).toBeGreaterThan(1.95);
+  await page.touchscreen.tap(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
+  await expect(large).toHaveCount(0);
+  await expect(picture).toBeVisible();
+  // With the keys: the arrows move the large picture, and do not go to the next one.
+  await gallery(page).locator('.slides').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(size).toBeGreaterThan(1.95);
+  const before = (await large.boundingBox())!.x;
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await large.boundingBox())!.x).toBeLessThan(before - 40);
+  await page.keyboard.press('Escape');
+  await expect(large).toHaveCount(0);
+  await expect(gallery(page)).toBeVisible();
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '0');
+});
+
+for (const [name, where] of [['a double click on a preview', 'preview'], ['a click in the middle of the screen', 'middle']] as const)
+  test(`${name} makes the picture large while it still opens`, async ({ page, viewport }) => {
+    await openProject(page, 'fluenttasks');
+    const preview = tray(page).locator('.reel .thumb').first();
+    // On a phone on its side, they are below the text.
+    await preview.scrollIntoViewIfNeeded();
+    const from = await middle(preview);
+    const to = where === 'preview' ? from : { x: viewport!.width / 2, y: viewport!.height / 2 };
+    await page.mouse.click(from.x, from.y);
+    await page.mouse.click(to.x, to.y);
+    // At once: the row of previews still flies.
+    const flying = await page.evaluate(() => document.querySelectorAll('.zoom').length && document.getAnimations().length);
+    expect(flying).toBeGreaterThan(0);
+    const picture = gallery(page).locator('.slides .slide img').first();
+    const large = gallery(page).locator('.zoom img');
+    const { width } = (await picture.boundingBox())!;
+    await expect.poll(async () => (await large.boundingBox())!.width / width).toBeGreaterThan(1.95);
+    await still(page);
+    await expect(page.locator('.flyer')).toHaveCount(0);
+    // Only the large one shows, and then only the one in the gallery.
+    await expect(picture).toBeHidden();
+    await page.mouse.click(viewport!.width / 2, viewport!.height / 2);
+    await expect(large).toHaveCount(0);
+    await expect(picture).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(gallery(page)).toHaveCount(0);
+    await still(page);
+    await expect(preview).toBeVisible();
+  });
+
+test('a click outside the picture while it still opens closes the gallery', async ({ page }) => {
+  await openProject(page, 'fluenttasks');
+  const preview = tray(page).locator('.reel .thumb').first();
+  await preview.scrollIntoViewIfNeeded();
+  const from = await middle(preview);
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(4, 4);
+  // At once: the zoom would be there already, and the picture would still open.
+  await expect(page.locator('.zoom')).toHaveCount(0, { timeout: 1 });
+  await expect(gallery(page)).toHaveCount(0);
+  await still(page);
+  await expect(page.locator('.flyer')).toHaveCount(0);
+  await expect(preview).toBeVisible();
+  // It opens again as usual.
+  await page.mouse.click(from.x, from.y);
+  await still(page);
+  await expect(gallery(page).locator('.slides .slide img').first()).toBeVisible();
+});
+
+test('while the picture still zooms out, a click counts for what is below it', async ({ page, viewport }) => {
+  await openGallery(page, 'fluenttasks');
+  const picture = gallery(page).locator('.slides .slide img').first();
+  const center = await middle(picture);
+  const next = await middle(gallery(page).locator('[data-step="1"]'));
+  const large = gallery(page).locator('.zoom');
+  const zoomIn = async () => {
+    await page.mouse.click(center.x, center.y);
+    await page.waitForTimeout(700);
+  };
+  // On the picture: it gets large again.
+  await zoomIn();
+  await page.mouse.click(center.x, center.y);
+  await page.mouse.click(center.x, center.y);
+  await page.waitForTimeout(700);
+  await expect(large).toHaveCount(1);
+  await expect(large).not.toHaveClass(/leaving/);
+  // On a button: it does its work.
+  await page.mouse.click(next.x, next.y);
+  await page.mouse.click(next.x, next.y);
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '1');
+  await expect(large).toHaveCount(0);
+  await page.keyboard.press('ArrowLeft');
+  await still(page);
+  // Outside: it leaves the gallery.
+  await zoomIn();
+  await page.mouse.click(viewport!.width / 2, 6);
+  await page.mouse.click(viewport!.width / 2, 6);
+  await expect(gallery(page)).toHaveCount(0);
+  await expect(tray(page)).toBeVisible();
+});
+
+test('the large picture follows the mouse to its edges', async ({ page, isMobile, viewport }) => {
+  test.skip(isMobile, 'A phone has no mouse');
+  await openGallery(page, 'fluenttasks');
+  const large = gallery(page).locator('.zoom img');
+  await gallery(page).locator('.slide img').first().click();
+  const { width, height } = viewport!;
+  await page.mouse.move(4, 4);
+  // With a tenth of the height as free space around it.
+  await expect.poll(async () => Math.round((await large.boundingBox())!.x)).toBe(90);
+  await expect.poll(async () => Math.round((await large.boundingBox())!.y)).toBe(90);
+  await page.mouse.move(width - 4, height - 4);
+  // The gallery ends where the scroll bar of the page starts.
+  const end = await gallery(page).evaluate((element) => element.clientWidth);
+  const right = async () => (await large.boundingBox())!.x + (await large.boundingBox())!.width;
+  await expect.poll(async () => Math.round(await right())).toBe(end - 90);
+});
+
+test('a finger moves the large picture, and does not close the gallery', async ({ page, browserName, viewport }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+  // On an iPhone with the bars of Safari, the large picture is almost exactly as high as the screen.
+  if (viewport!.width < 560) await page.setViewportSize((viewport = { width: 393, height: 660 }));
+  await openGallery(page, 'fluenttasks');
+  const large = gallery(page).locator('.zoom img');
+  await tap(page, gallery(page).locator('.slide img').first());
+  await page.waitForTimeout(900);
+  const place = async () => (await large.boundingBox())!;
+  const before = await place();
+  const from = { x: viewport!.width / 2, y: viewport!.height / 2 };
+  await drag(page, from, { x: -80 });
+  await expect.poll(async () => (await place()).x - before.x).toBeLessThan(-55);
+  await drag(page, from, { y: 160 });
+  await page.waitForTimeout(400);
+  await expect(gallery(page)).toBeVisible();
+  await expect(large).toBeVisible();
+  // At its edge it stops, with some free space next to it.
+  for (let i = 0; i < 4; i++) await drag(page, { x: viewport!.width * 0.2, y: from.y }, { x: viewport!.width * 0.7 });
+  await page.waitForTimeout(700);
+  const space = (await place()).x;
+  expect(space).toBeGreaterThanOrEqual(35);
+  expect(space).toBeLessThanOrEqual(96);
+  // Also above it, on a screen that is almost exactly as high as the picture.
+  for (let i = 0; i < 4; i++) await drag(page, { x: from.x, y: viewport!.height * 0.2 }, { y: viewport!.height * 0.7 });
+  await page.waitForTimeout(700);
+  expect((await place()).y).toBeGreaterThanOrEqual(35);
+});
+
+test('the point that you press stays in its place while the picture gets large', async ({ page }) => {
+  await openGallery(page, 'fluenttasks');
+  const box = (await gallery(page).locator('.slide img').first().boundingBox())!;
+  const x = box.x + box.width * 0.4;
+  await page.touchscreen.tap(x, box.y + box.height * 0.4);
+  await page.waitForTimeout(900);
+  const large = (await gallery(page).locator('.zoom img').boundingBox())!;
+  expect((x - large.x) / large.width).toBeCloseTo(0.4, 2);
+});
+
+test('the zoom ends when the phone turns, and the back button closes everything', async ({ page, viewport }) => {
+  await openGallery(page, 'fluenttasks');
+  const picture = gallery(page).locator('.slide img').first();
+  const large = page.locator('.zoom');
+  await tap(page, picture);
+  await expect(large).toHaveCount(1);
+  await page.setViewportSize({ width: viewport!.height, height: viewport!.width });
+  await expect(large).toHaveCount(0);
+  await expect(picture).toBeVisible();
+  await tap(page, picture);
+  await expect(large).toHaveCount(1);
+  await page.goBack();
+  await expect(tray(page)).toBeHidden();
+  await expect(large).toHaveCount(0);
+});
+
+test('a video has no zoom', async ({ page }) => {
+  await openGallery(page, 'dotworkout');
+  await gallery(page).locator('.slides').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  await expect(page.locator('.zoom')).toHaveCount(0);
+  await expect(gallery(page)).toBeVisible();
+});
+
+test('without motion, the zoom is there at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGallery(page, 'fluenttasks');
+  const size = await page.evaluate(async () => {
+    const picture = document.querySelector<HTMLElement>('dialog.gallery[open] .slide img')!;
+    const { width } = picture.getBoundingClientRect();
+    picture.click();
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    return document.querySelector('.zoom img')!.getBoundingClientRect().width / width;
+  });
+  expect(size).toBeGreaterThan(1.95);
+});
+
+for (const [name, y] of [['a pull closes the gallery', 150], ['a short pull does not close the gallery', 40]] as const)
+  test(`while the picture still zooms out, ${name}`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+    await openGallery(page, 'fluenttasks');
+    const from = await middle(gallery(page).locator('.slides'));
+    await tap(page, gallery(page).locator('.slide img').first());
+    await page.waitForTimeout(900);
+    // Tells if the finger really came before the end of the movement.
+    await page.evaluate(() => {
+      const early = (event: Event) => (document.body.dataset.early = String(!!(event.target as Element).closest('.zoom.leaving')));
+      addEventListener('touchstart', early, true);
+    });
+    await page.touchscreen.tap(from.x, from.y);
+    await drag(page, from, { y });
+    await expect(page.locator('body')).toHaveAttribute('data-early', 'true');
+    await expect(page.locator('.zoom')).toHaveCount(0);
+    await still(page);
+    await expect(gallery(page)).toHaveCount(y > 100 ? 0 : 1);
+    await expect(tray(page)).toBeVisible();
+    if (y < 100) await expect(gallery(page).locator('.slide img').first()).toBeVisible();
+  });
+
+for (const flick of [false, true])
+  test(`at its edge, the large picture bounces after ${flick ? 'a flick' : 'a slow pull'}`, async ({ page, browserName, viewport }) => {
+    test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+    await openGallery(page, 'fluenttasks');
+    const box = (await gallery(page).locator('.slide img').first().boundingBox())!;
+    // Near its left side, so that this edge is close.
+    await page.touchscreen.tap(box.x + box.width * (flick ? 0.2 : 0.1), box.y + box.height / 2);
+    await page.waitForTimeout(900);
+    await page.evaluate(() => {
+      const places: number[] = [];
+      Object.assign(window, { places });
+      const look = () => {
+        places.push(document.querySelector('.zoom img')!.getBoundingClientRect().left);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const by = flick ? 160 : viewport!.width * 0.6;
+    await drag(page, { x: viewport!.width * 0.2, y: viewport!.height / 2 }, { x: by }, flick);
+    await page.waitForTimeout(1200);
+    const places = await page.evaluate(() => (window as unknown as { places: number[] }).places);
+    const end = places.at(-1)!;
+    const furthest = Math.max(...places);
+    // It rests with its usual space, a tenth of the shorter side, after it went a little past that, but not as far as the finger.
+    const space = Math.min(96, Math.max(36, Math.min(viewport!.width, viewport!.height) / 10));
+    expect(Math.abs(end - space)).toBeLessThan(1);
+    expect(furthest - end).toBeGreaterThan(8);
+    expect(furthest - places[0]).toBeLessThan(by + (flick ? 400 : 0));
+    // Only one way back, without a second bounce.
+    const back = places.slice(places.lastIndexOf(furthest));
+    back.slice(1).forEach((place, i) => expect(place).toBeLessThanOrEqual(back[i] + 0.1));
+  });

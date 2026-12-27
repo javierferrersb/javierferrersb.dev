@@ -1,0 +1,17 @@
+{
+  "home": "Javier Ferrer: Software Engineer",
+  "website": "Personal website: The page you are on",
+  "dotworkout": "Dot Workout: Apple Watch workouts from Claude or ChatGPT",
+  "fluenttasks": "FluentTasks: A native Google Tasks app for Windows",
+  "roast-my-run": "Roast My Run: Connects to Strava and roasts your runs",
+  "clientvision": "ClientVision: Meeting preparation for consultants, built in six hours",
+  "slack-to-spotify": "Slack to Spotify: Adds the songs people recommend in Slack to a playlist",
+  "trivia": "Trivia App: A trivia game with over 6,000 visitors",
+  "llm-bug-detection": "LLMs vs. static bug detectors: Which one finds more bugs in Java code",
+  "cloth-manipulation": "Teaching a robot to grasp cloth: Reinforcement learning against inverse kinematics",
+  "basketball-shots": "Reading basketball shots: Classifies shots from a wearable sensor and video",
+  "embedded-testing": "Testing ChatGPT on embedded systems: How far AI-written code gets on real hardware",
+  "hercules": "Hércules: Bachelor's thesis project",
+  "freshquet": "Freshquet: Buy produce directly from local farmers",
+  "quizify": "Quizify: A desktop app to write, schedule and grade quizzes"
+}

@@ -1,0 +1,24 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  projects: CollectionEntry<'projects'>[];
+}
+const { projects } = Astro.props;
+---
+
+<ul class="rows glide" data-glide>
+  {projects.map(({ id, data }) => (
+    <li>
+      <a class="row" href={`/projects/${id}/`} data-slug={id}>
+        <span class="row-title">{data.title}</span>
+        <span class:list={['row-note', data.short && 'full']}>{data.summary}</span>
+        {data.short && <span class="row-note short">{data.short}</span>}
+        <span class="row-year">
+          {data.year}
+          <svg class="row-more" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" /></svg>
+        </span>
+      </a>
+    </li>
+  ))}
+</ul>

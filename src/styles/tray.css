@@ -1,0 +1,292 @@
+/* The tray */
+.tray {
+  --hover: light-dark(#f2f4f8, #23272f);
+  --line: light-dark(#e6e8ec, #2e323b);
+  --edge: 12px;
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  position: fixed;
+  inset: auto 0 var(--bottom);
+  width: min(560px, 100% - 2 * var(--edge));
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 32px;
+  background: var(--raised);
+  color: inherit;
+  box-shadow:
+    0 0 0 1px light-dark(transparent, var(--line)),
+    0 24px 64px -16px rgb(10 20 60 / 0.35);
+  opacity: 0;
+  translate: 0 60px;
+  scale: 0.96;
+  transform-origin: 50% 100%;
+  will-change: translate, opacity;
+  transition:
+    opacity 200ms,
+    translate 460ms var(--glide),
+    scale 460ms var(--glide),
+    overlay 460ms allow-discrete,
+    display 460ms allow-discrete;
+}
+.tray[open] {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+.tray::backdrop {
+  background: none;
+}
+@starting-style {
+  .tray[open] {
+    opacity: 0;
+    translate: 0 60px;
+    scale: 0.96;
+  }
+}
+.tray-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--bottom) - var(--edge));
+}
+.tray .figure {
+  flex: none;
+  height: clamp(130px, 25dvh, 224px);
+  touch-action: none;
+}
+@media (min-width: 761px) {
+  .tray .figure {
+    height: clamp(180px, 30dvh, 272px);
+  }
+}
+.tray-content {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--line) transparent;
+}
+.tray-content[data-resizing] {
+  overflow: hidden;
+}
+.tray-content:focus-visible {
+  outline-offset: -2px;
+}
+.tray:focus-visible {
+  outline: none;
+}
+.tray-page {
+  padding: 20px 24px 24px;
+}
+.tray-page[data-leaving] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.tray-bar {
+  /* Safari can draw the scrolled text a little over the edge of its box. A solid bar covers it. */
+  position: relative;
+  background: var(--raised);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  /* Fast clicks on the arrows would mark the text next to them. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* It can also leave a little space under the previews while they stay in view. This covers that side of the line, and ends before the previews. */
+@media (max-width: 959px) {
+  .tray-content:has(.reel) + .tray-bar::before {
+    content: '';
+    position: absolute;
+    inset: -7px 0 auto;
+    height: 7px;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+  }
+}
+.count {
+  margin-left: 6px;
+  margin-right: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tray-bar .round {
+  flex: none;
+}
+@media (max-width: 22em) {
+  .tray-bar {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .tray-bar .button {
+    padding-inline: 14px;
+  }
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+@media (min-width: 700px) {
+  .tray {
+    --edge: 24px;
+    --bottom: max(24px, 50dvh - 500px);
+  }
+  .tray-page {
+    padding: 24px 32px 28px;
+  }
+  .tray-bar {
+    padding: 14px 24px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tray {
+    translate: none !important;
+    scale: none !important;
+  }
+  .glide-pill,
+  .button,
+  .round {
+    transition-duration: 0s;
+  }
+}
+
+/* A phone only slides the tray: to scale a panel this large costs too much. The curve starts softer, too. */
+@media (max-width: 699px) {
+  .tray {
+    --glide: cubic-bezier(0.32, 0.72, 0, 1);
+    scale: none;
+  }
+  .tray[open] {
+    scale: none;
+  }
+  @starting-style {
+    .tray[open] {
+      scale: none;
+    }
+  }
+}
+
+/* The bars of a phone cannot show the shadow, so it would end in a hard line there. The shade is enough. */
+@media (max-width: 699px), (max-height: 500px) {
+  .tray {
+    box-shadow: 0 0 0 1px light-dark(transparent, var(--line));
+  }
+}
+
+/* On a phone the text must be in view at once, also between the bars of the browser. So everything above and below it is lower. */
+@media (max-width: 559px) {
+  .tray .figure {
+    height: clamp(120px, 21dvh, 200px);
+  }
+  .tray-page {
+    padding-top: 14px;
+  }
+  .tray .project {
+    gap: 14px;
+  }
+  .tray .project .full {
+    display: none;
+  }
+  .tray .project .short {
+    display: block;
+  }
+  .tray .project header p {
+    margin-top: 2px;
+  }
+  .tray .project header .meta {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+  }
+  .tray .project header .meta::before {
+    display: none;
+  }
+  /* One row that goes sideways if it does not fit. It ends before the scroll bar, which an iPhone draws below the arrow. */
+  .tray .actions {
+    flex-wrap: nowrap;
+    margin: -4px -14px -4px -24px;
+    padding: 4px 14px 4px 24px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tray .actions li {
+    flex: none;
+  }
+  /* What goes out of view fades, and an arrow shows on which side there is more. The arrows lie over the row and take no space in it. */
+  .tray .actions .actions-more {
+    position: sticky;
+    z-index: 1;
+    display: flex;
+    width: 96px;
+    pointer-events: none;
+    transition:
+      opacity 280ms,
+      visibility 280ms;
+  }
+  .tray .actions-more:first-child {
+    left: -24px;
+    margin: 0 -78px 0 -24px;
+    background: linear-gradient(to left, transparent, var(--raised) 56%);
+  }
+  .tray .actions-more:last-child {
+    right: -14px;
+    justify-content: end;
+    width: 86px;
+    margin: 0 -14px 0 -78px;
+    background: linear-gradient(to right, transparent, var(--raised) 56%);
+  }
+  .tray .actions:not([data-before]) .actions-more:first-child,
+  .tray .actions:not([data-after]) .actions-more:last-child {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .actions-more button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .actions-more:last-child button {
+    width: 44px;
+    padding-left: 8px;
+  }
+  .actions-more svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tray .actions .button {
+    min-height: 40px;
+    padding: 6px 15px;
+    font-size: 0.9375rem;
+  }
+  .tray .project .reel {
+    padding-block: 8px 10px;
+  }
+  .tray .reel .thumb,
+  .tray .reel-all {
+    height: 44px;
+    min-height: 44px;
+  }
+  .tray-bar {
+    padding-block: 8px 10px;
+  }
+}

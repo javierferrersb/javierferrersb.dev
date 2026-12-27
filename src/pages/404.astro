@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page not found" hidden>
+  <div class="wrap page-head">
+    <canvas class="figure lost" aria-hidden="true"></canvas>
+    <h1>Page not found</h1>
+    <p class="lead">There is nothing at this address.</p>
+    <a class="button primary" href="/">Go to the home page</a>
+  </div>
+</Base>
+
+<script>
+  import { Figure } from '../scripts/figure';
+  import { arrived } from '../scripts/motion';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('.lost')!;
+  arrived().then(() => new Figure(canvas).show('lost'));
+  // The game in the picture needs all of it in view, also on a phone on its side.
+  canvas.addEventListener('click', () => canvas.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+</script>

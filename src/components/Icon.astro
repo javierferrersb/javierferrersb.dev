@@ -1,0 +1,58 @@
+---
+import { claude, openai, type IconName } from '../data/icons';
+
+interface Props {
+  name: IconName;
+  /** Makes the ids inside an icon different from those of other copies on the page. */
+  id?: string;
+  /** Without any animation. */
+  still?: boolean;
+}
+const { name, id = '', still } = Astro.props;
+
+// The angles between the rays of the star. Each ray is cut out as a wedge, so it can move on its own.
+const gaps = [8, 28, 49, 75, 98, 127, 161, 194, 231, 270, 298, 342];
+const at = (angle: number) => {
+  const turn = (angle * Math.PI) / 180;
+  return `${(12 + 20 * Math.cos(turn)).toFixed(2)} ${(12 + 20 * Math.sin(turn)).toFixed(2)}`;
+};
+const rays = gaps.map((from, i) => `M12 12L${at(from - 0.5)}L${at((gaps[i + 1] ?? gaps[0] + 360) + 0.5)}Z`);
+const lines = !['claude', 'openai', 'microsoft', 'play'].includes(name);
+---
+
+<svg class:list={{ line: lines }} data-icon={still ? undefined : name} viewBox={name === 'previous' || name === 'next' ? '0 0 20 20' : '0 0 24 24'} aria-hidden="true">
+  {name === 'globe' && (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      {[-90, -30, 30].map((angle) => <path class="meridian" style={`--at: ${angle}deg`} d="M12 3a9 9 0 0 1 0 18" />)}
+    </>
+  )}
+  {name === 'github' && (
+    <>
+      <path class="tail" d="M9 18c-4.51 2-5-2-7-2" />
+      <path class="cat" d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+    </>
+  )}
+  {name === 'claude' && rays.map((wedge, i) => (
+    <g class="ray" style={`--i: ${i}`} clip-path={`url(#ray-${id}-${i})`}>
+      <clipPath id={`ray-${id}-${i}`}><path d={wedge} /></clipPath>
+      {i ? <use href={`#star-${id}`} /> : <path id={`star-${id}`} d={claude} />}
+    </g>
+  ))}
+  {name === 'openai' && <path d={openai} />}
+  {name === 'microsoft' && ['M3 3h8.5v8.5H3z', 'M12.5 3H21v8.5h-8.5z', 'M12.5 12.5H21V21h-8.5z', 'M3 12.5h8.5V21H3z'].map((tile, i) => (
+    <path class="tile" style={`--tint: ${['#f25022', '#7fba00', '#ffb900', '#00a4ef'][i]}`} d={tile} />
+  ))}
+  {name === 'play' && <path d="M7 4.6v14.8a.9.9 0 0 0 1.4.8l12-7.4a.9.9 0 0 0 0-1.6l-12-7.4a.9.9 0 0 0-1.4.8Z" />}
+  {name === 'previous' && <><path d="M12 4.5 6.5 10l5.5 5.5" /><path class="shaft" pathLength="1" d="M7 10h9.5" /></>}
+  {name === 'next' && <><path d="M8 4.5 13.5 10 8 15.5" /><path class="shaft" pathLength="1" d="M13 10H3.5" /></>}
+  {name === 'list' && [6, 12, 18].map((y, i) => (
+    <>
+      <path d={`M3 ${y}h2`} />
+      <path class="line-item" style={`--i: ${i}; --rest: ${[0.8, 0.45, 0.65][i]}`} pathLength="1" d={`M9 ${y}h12`} />
+    </>
+  ))}
+  {name === 'close' && <path d="M5 5l14 14M19 5 5 19" />}
+  {name === 'expand' && <><path d="M14 4h6v6M20 4l-7 7" /><path d="M10 20H4v-6M4 20l7-7" /></>}
+</svg>
