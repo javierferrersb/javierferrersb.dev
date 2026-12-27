@@ -34,6 +34,7 @@ export function canvas2d(canvas: HTMLCanvasElement): Painter | undefined {
   let shades: string[] = [];
 
   return {
+    slow: true,
     place(next) {
       grid = next;
       ctx.setTransform(grid.scale, 0, 0, grid.scale, 0, 0);

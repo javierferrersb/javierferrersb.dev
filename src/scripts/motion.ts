@@ -1,6 +1,8 @@
 import { mix } from './math';
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+/** Also a phone on its side. */
+export const phone = matchMedia('(max-width: 699px), (max-height: 500px)');
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 
 declare global {
@@ -12,7 +14,7 @@ declare global {
 export const arrived = async () => window.arrival;
 
 let quietUntil = 0;
-/** Stops the dot loops for a moment, so that a phone can give all its time to a large movement. */
+/** Stops the dot pictures for a moment, and on a phone also the flag, so that a large movement gets all the time. */
 export const hush = (length: number) => (quietUntil = performance.now() + length);
 export const quiet = (now: number) => now < quietUntil;
 

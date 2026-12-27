@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 import { drag, expect, middle, openProject, still, tap, test, tray } from './page';
 
+declare global {
+  interface Window {
+    /** How often the flag was drawn. */
+    draws?: number;
+  }
+}
+
 test('the buttons and the keys go through the projects', async ({ page }) => {
   await openProject(page);
   const count = page.locator('[data-count]');
@@ -338,4 +345,45 @@ test('with the switch of Safari, one tap on an arrow ticks once and goes one pro
   await expect(tray(page).getByRole('button', { name: 'Next project' })).toBeVisible();
   await expect(tray(page).getByRole('switch')).toHaveCount(0);
   await expect(tray(page).getByRole('checkbox')).toHaveCount(0);
+});
+
+test('on a computer the flag goes on while a project or the gallery opens and closes, and on a phone it waits', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const { drawArrays } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.drawArrays = function (...values) {
+      window.draws = (window.draws ?? 0) + 1;
+      return drawArrays.apply(this, values);
+    };
+  });
+  // The test moves the clock, so a slow computer draws as often as a fast one.
+  await page.clock.install({ time: 0 });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.draws ?? 0)).toBeGreaterThan(0);
+  // The gallery needs a clock that runs.
+  if (isMobile) await page.clock.pauseAt(60_000);
+  /** Tells if the flag moves in the 300 ms after a click. A new size of the page can draw it once more. */
+  const moves = async (selector?: string) => {
+    const before = await page.evaluate((selector) => {
+      const { draws } = window;
+      if (selector) document.querySelector<HTMLElement>(selector)!.click();
+      return draws!;
+    }, selector);
+    await page.clock.runFor(300);
+    return (await page.evaluate(() => window.draws!)) - before > 5;
+  };
+  expect(await moves(), 'before').toBe(true);
+  expect(await moves('a[data-slug="fluenttasks"]'), 'a project opens').toBe(!isMobile);
+  await still(page);
+  await page.clock.runFor(600);
+  expect(await moves(), 'a project is open').toBe(true);
+  if (!isMobile) {
+    expect(await moves('dialog.tray .reel-all'), 'the gallery opens').toBe(true);
+    await still(page);
+    expect(await moves(), 'the gallery is open').toBe(false);
+    expect(await moves('dialog.gallery[open] [data-gallery-close]'), 'the gallery closes').toBe(true);
+    await still(page);
+  }
+  expect(await moves('dialog.tray > .tray-inner [data-close]'), 'the project closes').toBe(!isMobile);
+  await page.clock.runFor(600);
+  expect(await moves(), 'after').toBe(true);
 });
