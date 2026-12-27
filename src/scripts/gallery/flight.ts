@@ -55,12 +55,19 @@ export interface Place {
   width: number;
 }
 
-/** The frame for the item: a copy that can leave the slides, which cut off what is outside them. */
-function copyOf(item: HTMLElement, preview: HTMLElement) {
+/**
+ * The frame for the item: a copy that can leave the slides, which cut off what is outside them.
+ * It lies in a box as large as the slides, so that a finger can move the two in the same way.
+ */
+function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement) {
   const box = item.getBoundingClientRect();
+  const around = slides.getBoundingClientRect();
+  const sky = document.createElement('div');
+  sky.className = 'sky';
+  sky.style.cssText = `left:${around.left}px;top:${around.top}px;width:${around.width}px;height:${around.height}px`;
   const flyer = document.createElement('div');
   flyer.className = 'flyer';
-  flyer.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${getComputedStyle(item).borderRadius}`;
+  flyer.style.cssText = `left:${box.left - around.left}px;top:${box.top - around.top}px;width:${box.width}px;height:${box.height}px;border-radius:${getComputedStyle(item).borderRadius}`;
   const video = item.querySelector('video');
   let picture: HTMLCanvasElement | HTMLImageElement | undefined = drawn.get(item);
   if (video && video.currentTime > 0 && video.readyState > 1) {
@@ -76,7 +83,8 @@ function copyOf(item: HTMLElement, preview: HTMLElement) {
     picture.style.backgroundImage = `url("${preview.querySelector('img')!.currentSrc}")`;
   }
   flyer.append(picture);
-  return { flyer, picture, box };
+  sky.append(flyer);
+  return { sky, flyer, picture, box };
 }
 
 /**
@@ -86,7 +94,8 @@ function copyOf(item: HTMLElement, preview: HTMLElement) {
  */
 export function flight(gallery: HTMLElement, previews: HTMLElement[], index: number) {
   // First measure everything, then change it.
-  const item = itemOf(gallery.querySelector('[data-slides]')!.children[index]);
+  const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
+  const item = itemOf(slides.children[index]);
   // The previews that did not fit come out of the last one that did, and go back into it.
   const last = previews.findLastIndex((preview) => preview.offsetWidth);
   const from = previews.map((_, i) => previews[Math.min(i, last)].getBoundingClientRect());
@@ -94,7 +103,7 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   gallery.style.setProperty('--preview', String(from[0].width / from[0].height));
   const thumbs = [...gallery.querySelectorAll<HTMLElement>('[data-thumb]')];
   const to = thumbs.map((thumb) => thumb.getBoundingClientRect());
-  const { flyer, picture, box } = copyOf(item, previews[index]);
+  const { sky, flyer, picture, box } = copyOf(item, previews[index], slides);
   const back = gallery.querySelector('.gallery-back')!;
   /** The number on the last preview flies with it. */
   const more = last < previews.length - 1 ? (previews[last].querySelector('.more')!.cloneNode(true) as HTMLElement) : undefined;
@@ -123,7 +132,16 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   const toLeft = to[0].left < from[0].left;
   const delayOf = (i: number) => 25 * (toLeft ? i : thumbs.length - 1 - i);
 
-  gallery.append(flyer);
+  /** A swipe to the side scrolls the slides, and the copy goes along. */
+  const first = slides.scrollLeft;
+  const follow = () => (sky.style.translate = `${first - slides.scrollLeft}px`);
+  slides.addEventListener('scroll', follow, { passive: true });
+  const leave = () => {
+    slides.removeEventListener('scroll', follow);
+    sky.remove();
+  };
+
+  gallery.append(sky);
   item.style.visibility = 'hidden';
   previews.forEach((preview) => (preview.style.visibility = 'hidden'));
 
@@ -144,7 +162,8 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
       move(flyer, frame, large, OPEN);
       started = animations[0];
       move(picture, inside, large, OPEN);
-      fade(back, [0, 1], 180);
+      // Without a `fill` after it, because a swipe down sets the opacity too.
+      animations.push(back.animate({ opacity: [0, 1] }, 180));
       buttons.forEach((button) => fade(button, [0, 1], 140, 160));
       thumbs.forEach((thumb, i) => {
         move(thumb, curve(i), small, OPEN, delayOf(i));
@@ -163,9 +182,9 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
       const [x, y] = [mix(w, 1, p), mix(h, 1, p)];
       const width = box.width * Math.max(x, y);
       given = true;
-      flyer.remove();
+      leave();
       item.style.visibility = '';
-      return { x: box.left + mix(left, 0, p) + (box.width * x - width) / 2, y: box.top + mix(top, 0, p), width };
+      return { x: box.left + first - slides.scrollLeft + mix(left, 0, p) + (box.width * x - width) / 2, y: box.top + mix(top, 0, p), width };
     },
     /** The row goes home as one, and the large picture fades away. It can start in the middle of the opening, or `from` a place. */
     close(fall = 0, from?: Place) {
@@ -173,7 +192,7 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
       const now = started ? Number(started.currentTime) : Infinity;
       const reached = from ? `translate(${from.x - box.left}px, ${from.y - box.top}px) scale(${from.width / box.width})` : frame(large(now / OPEN));
       const shrink = (p: number) => `translateY(${fall * p}px) ${reached} translate(${box.width * 0.04 * p}px, ${box.height * 0.04 * p}px) scale(${1 - 0.08 * p})`;
-      if (fall) flyer.style.zIndex = '3';
+      if (fall) sky.style.zIndex = '3';
       move(flyer, shrink, (t) => t, CLOSE * 0.6);
       fade(flyer, [1, 0], CLOSE * 0.6);
       fade(back, [Number(getComputedStyle(back).opacity), 0], CLOSE);
@@ -200,7 +219,7 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
     clear() {
       animations.forEach((animation) => animation.cancel());
       if (!given) item.style.visibility = '';
-      flyer.remove();
+      leave();
       more?.remove();
     },
   };
