@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import capture from '../src/scripts/pictures/capture';
 import ranking from '../src/scripts/pictures/ranking';
 import route from '../src/scripts/pictures/route';
 import type { Picture } from '../src/scripts/drawing/tools';
@@ -172,6 +173,7 @@ const inkOf = (picture: Picture, t: number) => {
 
 /** With the moments when the picture is at rest again: at the end of its loop, and in the next round. */
 const RESTS: [string, Picture, number[]][] = [
+  ['Cornershot', capture, [8.6, 9.4]],
   ['Roast My Run', route, [8.75, 9.5]],
   ['Dot Workout', watch, [8.65, 9.4]],
   // At its end, this one shows the same page in another way: the small window, as large as the first one.
@@ -183,6 +185,39 @@ for (const [name, picture, rests] of RESTS)
     for (const t of [0.4, 0.8, 1.2, 1.38, ...rests]) expect(inkOf(picture, t)).toBe(start);
     expect(inkOf(picture, 2.2)).not.toBe(start);
   });
+
+/** Draws the Cornershot picture at one moment. Gives the frames of its photos: the one in the window, and then the capture. */
+const photosAt = (t: number) => {
+  const frames: { left: number; top: number; width: number }[] = [];
+  let clip = 0;
+  const calls: Record<string, (...args: number[]) => void> = {
+    // The frame of a photo comes right after its clip.
+    clip: () => void (clip = 1),
+    fillRect: (x, y, width, height) => {
+      if (height === 1 && width > 8 && clip) frames.push({ left: x - 1, top: y, width: width + 2 });
+      if (height === 1) clip = 0;
+    },
+  };
+  capture.draw(fakeCanvas({ calls }), t, DOT);
+  return frames;
+};
+
+test('the capture of Cornershot floats in the corner, opens large, and leaves', () => {
+  const [home, ...none] = photosAt(0);
+  expect(none).toHaveLength(0);
+  const captured = (t: number) => photosAt(t).at(-1)!;
+  // It starts where the photo is, and gets small in the corner on the right.
+  expect(captured(3.05)).toEqual(home);
+  const corner = captured(3.9);
+  expect(corner.width).toBeLessThan(home.width * 0.6);
+  expect(corner.left).toBeGreaterThan(home.left + home.width);
+  expect(corner.top).toBeGreaterThan(home.top + 10);
+  // A click makes it large, also in the still picture for people who do not want motion.
+  expect(captured(capture.still).width).toBeGreaterThan(home.width * 1.6);
+  // It goes back to the corner, and then only the photo in the window is left.
+  expect(captured(7.88)).toEqual(corner);
+  expect(photosAt(8.4)).toEqual([home]);
+});
 
 /** Draws the picture of this website at one moment. Gives the browser windows in it, in dots, and if it writes a name. */
 const windowsAt = (t: number) => {

@@ -7,6 +7,8 @@ group: personal
 order: 1
 figure: website
 built: [Astro, TypeScript, CSS, WebGL 2, Playwright]
+links:
+  - { label: Code, href: "https://github.com/javierferrersb/javierferrersb.dev" }
 details:
   - name: Flag
     text: "WebGL 2 draws the flag. A small program on the graphics chip calculates the size and the colour of each dot, so the script sends only two numbers for each frame. A browser without WebGL 2 gets the same flag on a normal canvas."

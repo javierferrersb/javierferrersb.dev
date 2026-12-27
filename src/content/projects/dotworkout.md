@@ -5,7 +5,7 @@ short: Apple Watch workouts MCP
 year: "2026"
 period: "2026"
 group: personal
-order: 2
+order: 3
 figure: watch
 built: [TypeScript, MCP, Protocol Buffers, Cloudflare Workers, PWA]
 links:

@@ -4,7 +4,7 @@ summary: Connects to Strava and roasts your runs
 year: "2025"
 period: Dec 2025
 group: personal
-order: 4
+order: 5
 figure: route
 built: [Next.js, TypeScript, Strava API, Gemini API, Vitest, Playwright]
 links:
