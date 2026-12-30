@@ -35,7 +35,10 @@ async function change(apply: () => void, origin: [number, number], colors: RGB[]
   const front = drawing();
   front?.start(origin, colors);
   let frame = 0;
-  root.style.setProperty('--before', getComputedStyle(document.body, '::before').backgroundColor);
+  let bars: Animation | undefined;
+  const background = () => getComputedStyle(document.body, '::before').backgroundColor;
+  const before = background();
+  root.style.setProperty('--before', before);
   // The browser takes a picture of the whole old page, also of what is above the screen, and shows the new page behind the front.
   root.dataset.waving = 'old';
   const above = scrollY;
@@ -49,6 +52,7 @@ async function change(apply: () => void, origin: [number, number], colors: RGB[]
   const crossed = () => {
     if (end !== stop) return;
     delete root.dataset.waving;
+    bars?.cancel();
     root.style.removeProperty('--before');
   };
   const stop = async () => {
@@ -56,6 +60,7 @@ async function change(apply: () => void, origin: [number, number], colors: RGB[]
     crossed();
     end = undefined;
     cancelAnimationFrame(frame);
+    bars?.cancel();
     transition.skipTransition();
     front?.canvas.remove();
     await transition.finished.catch(() => {});
@@ -70,6 +75,8 @@ async function change(apply: () => void, origin: [number, number], colors: RGB[]
   }
   if (end !== stop) return;
   const at = `${x}px ${y}px`;
+  // Safari gives the bars the background colour of the body, so they change together with the page.
+  bars = document.body.animate({ backgroundColor: [before, background()] }, { delay: BREATH, duration: CROSS, fill: 'both' });
   const cross = root.animate(
     { clipPath: [`circle(0 at ${at})`, `circle(${far}px at ${at})`], transformOrigin: [at, at], scale: [SMALL, 1] },
     { delay: BREATH, duration: CROSS, easing: RELEASE, fill: 'both', pseudoElement: '::view-transition-new(root)' },
@@ -82,13 +89,14 @@ async function change(apply: () => void, origin: [number, number], colors: RGB[]
   // The side of the page at the flag goes away from the viewer, so the page gets narrow there, as in a funnel.
   const pulled = (tilt: number, size: number) => `perspective(${height * 1.15}px) rotateX(${y > height / 2 ? -tilt : tilt}deg) scale(${size})`;
   // The browser cuts a very long picture. On a phone the page is long, so it stays larger, and the cut is outside the screen.
+  // Safari on a phone does not show such a long picture while it is blurred, so there it fades.
   const tall = height > width;
   const inPage = `${x}px ${y + above}px`;
   root.animate(
     [
-      { transformOrigin: inPage, transform: pulled(0, 1), filter: 'blur(0)', easing: 'cubic-bezier(0.6, 0, 0.2, 1)' },
-      { transformOrigin: inPage, transform: tall ? pulled(36, 0.44) : pulled(40, 0.32), filter: 'blur(0)', offset: BREATH / (BREATH + CROSS), easing: 'cubic-bezier(0.2, 0, 0.2, 1)' },
-      { transformOrigin: inPage, transform: pulled(0, 1.12), filter: 'blur(7px)' },
+      { transformOrigin: inPage, transform: pulled(0, 1), ...(tall ? { opacity: 1 } : { filter: 'blur(0)' }), easing: 'cubic-bezier(0.6, 0, 0.2, 1)' },
+      { transformOrigin: inPage, transform: tall ? pulled(36, 0.44) : pulled(40, 0.32), ...(tall ? { opacity: 1 } : { filter: 'blur(0)' }), offset: BREATH / (BREATH + CROSS), easing: 'cubic-bezier(0.2, 0, 0.2, 1)' },
+      { transformOrigin: inPage, transform: pulled(0, 1.12), ...(tall ? { opacity: 0.3 } : { filter: 'blur(7px)' }) },
     ],
     { duration: BREATH + CROSS, fill: 'both', pseudoElement: '::view-transition-old(page)' },
   );

@@ -13,7 +13,7 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 size, origin; // in CSS pixels, from the top left
-uniform float scale, time, front, strength, border, cell;
+uniform float scale, time, front, strength, border, cell, soft;
 uniform vec3 colors[4];
 out vec4 pixel;
 
@@ -81,10 +81,13 @@ void main() {
   color = mix(color, hue(turn * 2.0 + 0.3 + late * 0.0016), dot);
   cover = max(cover, dot);
 
+  // The bars of a phone are at the top and the bottom, and the wave cannot go behind them. So it ends softly there.
+  if (soft > 0.0) cover *= smoothstep(0.0, soft, min(p.y, size.y - p.y));
+
   pixel = vec4(color * cover, cover);
 }`;
 
-const UNIFORMS = ['size', 'origin', 'scale', 'time', 'front', 'strength', 'border', 'cell', 'colors'] as const;
+const UNIFORMS = ['size', 'origin', 'scale', 'time', 'front', 'strength', 'border', 'cell', 'soft', 'colors'] as const;
 
 export interface Wave {
   canvas: HTMLCanvasElement;
@@ -133,6 +136,7 @@ export function wave(): Wave | undefined {
       gl.uniform2f(at.origin, x, y);
       gl.uniform1f(at.scale, scale);
       gl.uniform1f(at.cell, width > 760 ? 11 : 8);
+      gl.uniform1f(at.soft, matchMedia('(pointer: coarse)').matches ? 72 : 0);
       gl.uniform3fv(at.colors, colors.flat().map((part) => part / 255));
     },
     draw(time, front, strength, border) {

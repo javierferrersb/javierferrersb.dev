@@ -146,6 +146,10 @@ test('the page breathes in towards the flag before the wave leaves it', async ({
   expect(held.size).toBeCloseTo(page.viewportSize()!.height > page.viewportSize()!.width ? 0.44 : 0.32);
   expect(held.radius).toBe(0);
   const crossing = await at(1300);
+  // A phone shows such a long page only without a blur.
+  const tallScreen = page.viewportSize()!.height > page.viewportSize()!.width;
+  const blur = await page.evaluate(() => getComputedStyle(document.documentElement, '::view-transition-old(page)').filter);
+  expect(blur === 'none').toBe(tallScreen);
   expect(crossing.radius).toBeGreaterThan(100);
   // Behind the wave, the page is at its top.
   expect(await page.evaluate(() => scrollY)).toBe(0);
@@ -159,4 +163,41 @@ test('after the wave, its color stays at the border for a moment, and the page i
   await expect(page.locator('.wave')).toHaveCount(1);
   expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)!.closest('.wave'))).toBeNull();
   await expect(page.locator('.wave')).toHaveCount(0);
+});
+
+test('the bars of a phone change with the wave, and the wave ends softly at them', async ({ page, hasTouch }) => {
+  // This keeps what the wave draws, so that the test can read it.
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext as (...all: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options: object) {
+      return get.call(this, kind, { ...options, preserveDrawingBuffer: true });
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('/projects/website/');
+  /** As red, green and blue, because a colour that moves has another notation. */
+  const bars = () =>
+    page.evaluate(() => {
+      const pen = document.createElement('canvas').getContext('2d')!;
+      pen.fillStyle = getComputedStyle(document.body).backgroundColor;
+      pen.fillRect(0, 0, 1, 1);
+      return [...pen.getImageData(0, 0, 1, 1).data].join();
+    });
+  const blue = await bars();
+  await flag(page, 'Spain').click();
+  await expect(page.locator('.wave')).toHaveCount(1);
+  expect(await bars()).toBe(blue);
+  await expect(page.locator('html')).not.toHaveAttribute('data-waving');
+  expect(await bars()).not.toBe(blue);
+  /** How much colour the wave has in the first row at the top, and at the left side. */
+  const [top, side] = await page.locator('.wave').evaluate((canvas: HTMLCanvasElement) => {
+    const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+    const pen = copy.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0);
+    const most = (x: number, y: number, w: number, h: number) =>
+      pen.getImageData(x, y, w, h).data.reduce((most, part, i) => (i % 4 === 3 ? Math.max(most, part) : most), 0);
+    return [most(0, 0, copy.width, 1), most(0, copy.height / 2, 1, 40)];
+  });
+  expect(side).toBeGreaterThan(60);
+  if (hasTouch) expect(top).toBeLessThan(6);
+  else expect(top).toBeGreaterThan(60);
 });
