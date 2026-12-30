@@ -228,7 +228,6 @@ a.row {
   }
   a.row {
     position: relative;
-    -webkit-tap-highlight-color: transparent;
   }
   a.row::before {
     content: '';

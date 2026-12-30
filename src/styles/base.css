@@ -34,6 +34,8 @@
   margin: 0;
   /* Two quick taps are two taps, and do not zoom. Two fingers still do. */
   touch-action: manipulation;
+  /* No blue or grey box from the browser over what a finger presses. Each control shows a press in its own way. */
+  -webkit-tap-highlight-color: transparent;
 }
 ul {
   padding: 0;
