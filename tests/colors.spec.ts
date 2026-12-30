@@ -135,22 +135,25 @@ test('the page breathes in towards the flag before the wave leaves it', async ({
         one.currentTime = time;
       });
       const style = (part: string) => getComputedStyle(document.documentElement, `::view-transition-${part}`);
-      return { moving: parts.length, height: parseFloat(style('old(page)').height), size: new DOMMatrix(style('old(page)').transform).m11, radius: parseFloat(style('new(root)').clipPath.slice('circle('.length)) };
+      return { moving: parts.length, height: parseFloat(style('old(page)').height), shown: Number(style('new(root)').opacity), rest: Number(style('old(page)').opacity), size: new DOMMatrix(style('old(page)').transform).m11, radius: parseFloat(style('new(root)').clipPath.slice('circle('.length)) };
     }, time);
-  await expect.poll(async () => (await at(0)).moving).toBe(4);
-  expect(await at(0)).toMatchObject({ size: 1, radius: 0 });
+  await expect.poll(async () => (await at(0)).moving).toBe(5);
+  expect(await at(0)).toMatchObject({ size: 1, shown: 0, rest: 1 });
   // In the breath the old page gets much smaller, and nothing of the new page shows.
   const held = await at(680);
   // Also with what is above the screen.
   expect(held.height).toBeGreaterThan(tall - 2);
   expect(held.size).toBeCloseTo(page.viewportSize()!.height > page.viewportSize()!.width ? 0.44 : 0.32);
-  expect(held.radius).toBe(0);
+  expect(held.shown).toBe(0);
   const crossing = await at(1300);
   // A phone shows such a long page only without a blur.
   const tallScreen = page.viewportSize()!.height > page.viewportSize()!.width;
   const blur = await page.evaluate(() => getComputedStyle(document.documentElement, '::view-transition-old(page)').filter);
   expect(blur === 'none').toBe(tallScreen);
+  // Nothing of the old page stays beside the new one.
+  if (tallScreen) expect((await at(1920)).rest).toBeLessThan(0.02);
   expect(crossing.radius).toBeGreaterThan(100);
+  expect(crossing.shown).toBe(1);
   // Behind the wave, the page is at its top.
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
@@ -186,18 +189,40 @@ test('the bars of a phone change with the wave, and the wave ends softly at them
   await flag(page, 'Spain').click();
   await expect(page.locator('.wave')).toHaveCount(1);
   expect(await bars()).toBe(blue);
-  await expect(page.locator('html')).not.toHaveAttribute('data-waving');
+  /** The first row at the top at a moment of the wave: its weakest place, and how far it is from the colour of the bars. */
+  const top = async (time: number) => {
+    await page.evaluate(async (time) => {
+      document.getAnimations().forEach((one) => {
+        const { pseudoElement, target } = one.effect as KeyframeEffect;
+        if (!pseudoElement?.startsWith('::view-transition') && !(target as Element).matches('.wave, body')) return;
+        one.pause();
+        one.currentTime = time;
+      });
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    }, time);
+    return page.locator('.wave').evaluate((canvas: HTMLCanvasElement) => {
+      const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: 1 });
+      const pen = copy.getContext('2d')!;
+      pen.fillStyle = getComputedStyle(document.body).backgroundColor;
+      pen.fillRect(0, 0, 1, 1);
+      const bar = pen.getImageData(0, 0, 1, 1).data;
+      pen.clearRect(0, 0, 1, 1);
+      pen.drawImage(canvas, 0, 0);
+      const row = pen.getImageData(0, 0, copy.width, 1).data;
+      let [weakest, off] = [255, 0];
+      for (let i = 0; i < row.length; i += 4) {
+        weakest = Math.min(weakest, row[i + 3]);
+        for (let part = 0; part < 3; part++) off = Math.max(off, (Math.abs(row[i + part] - bar[part]) * row[i + 3]) / 255);
+      }
+      return { weakest, off };
+    });
+  };
+  // The colour at the border is still there at the second moment, when the page already shows at the bars.
+  const [during, after] = [await top(1880), await top(2300)];
   expect(await bars()).not.toBe(blue);
-  /** How much colour the wave has in the first row at the top, and at the left side. */
-  const [top, side] = await page.locator('.wave').evaluate((canvas: HTMLCanvasElement) => {
-    const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
-    const pen = copy.getContext('2d')!;
-    pen.drawImage(canvas, 0, 0);
-    const most = (x: number, y: number, w: number, h: number) =>
-      pen.getImageData(x, y, w, h).data.reduce((most, part, i) => (i % 4 === 3 ? Math.max(most, part) : most), 0);
-    return [most(0, 0, copy.width, 1), most(0, copy.height / 2, 1, 40)];
-  });
-  expect(side).toBeGreaterThan(60);
-  if (hasTouch) expect(top).toBeLessThan(6);
-  else expect(top).toBeGreaterThan(60);
+  if (hasTouch) {
+    expect(during.weakest).toBeGreaterThan(250);
+    expect(during.off).toBeLessThan(8);
+    expect(after.off).toBeLessThan(16);
+  } else expect(after.off).toBeGreaterThan(60);
 });
