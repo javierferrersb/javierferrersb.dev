@@ -246,6 +246,13 @@
   border-radius: 14px;
 }
 
+/* Text links have no other sign of a press on a phone. */
+.link:active {
+  text-decoration-color: currentColor;
+}
+.top nav a:active {
+  color: var(--ink);
+}
 @media (hover: hover) {
   .link:hover {
     text-decoration-color: currentColor;
