@@ -45,6 +45,7 @@ This repeats up to 60 times a second, and each dot changes smoothly to its new s
 
 In `src/scripts/`:
 
+- `flag-buttons.ts`, `wave.ts`: a small flag at the end of the page gives its colors (`src/data/colors.ts`) to the site, with a wave.
 - `flag/`: the striped flag of dots on the home page, in WebGL 2, with a 2D canvas as a fallback.
 - `figure.ts`, `pictures/`, `drawing/`: the dot pictures and the tools to draw them.
 - `games/`: the games inside the pictures.

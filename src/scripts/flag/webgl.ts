@@ -11,7 +11,7 @@ const float TURN = 6.283185307;
 in vec3 dot; // x, y, and how strong the flag is there
 uniform vec2 size;
 uniform float time, front, cell, wave, zoom, scale;
-uniform vec3 low, high;
+uniform vec3 low, high, glint;
 out vec3 color;
 out float radius;
 
@@ -40,7 +40,7 @@ void main() {
   light *= dot.z * smoothstep(0.0, 160.0, gap);
 
   radius = gap < 0.0 ? 0.0 : cell * (0.06 + 0.36 * light) * scale;
-  color = mix(low, high, light);
+  color = mix(mix(low, high, light), glint, smoothstep(0.66, 0.86, light));
   gl_PointSize = 2.0 * radius + 2.0;
   gl_Position = vec4(dot.x / size.x * 2.0 - 1.0, 1.0 - dot.y / size.y * 2.0, 0.0, 1.0);
 }`;
@@ -56,7 +56,7 @@ void main() {
   pixel = vec4(color * cover, cover);
 }`;
 
-const UNIFORMS = ['size', 'time', 'front', 'cell', 'wave', 'zoom', 'scale', 'low', 'high'] as const;
+const UNIFORMS = ['size', 'time', 'front', 'cell', 'wave', 'zoom', 'scale', 'low', 'high', 'glint'] as const;
 
 /** Draws the flag on the graphics chip. Gives nothing if the browser has no WebGL 2. */
 export function webgl(canvas: HTMLCanvasElement, restored: () => void): Painter | undefined {
@@ -105,9 +105,8 @@ export function webgl(canvas: HTMLCanvasElement, restored: () => void): Painter 
       gl.uniform1f(at.scale, scale);
     },
     color() {
-      const { low, high } = palette();
-      gl.uniform3f(at.low, low[0] / 255, low[1] / 255, low[2] / 255);
-      gl.uniform3f(at.high, high[0] / 255, high[1] / 255, high[2] / 255);
+      const colors = palette();
+      for (const name of ['low', 'high', 'glint'] as const) gl.uniform3fv(at[name], colors[name].map((part) => part / 255));
     },
     draw(time, front) {
       gl.uniform1f(at.time, time);

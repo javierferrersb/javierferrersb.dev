@@ -303,12 +303,9 @@ test('quick clicks in one place go through all projects, because the arrow stays
 test('in a window with an odd height, the tray ends on a whole pixel, so its corners stay sharp', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1343 });
   await openProject(page, 'roast-my-run');
-  const { bottom, foot } = await tray(page).evaluate((element) => ({
-    bottom: element.getBoundingClientRect().bottom,
-    foot: getComputedStyle(element).marginBottom,
-  }));
-  expect(foot).toBe('251px');
-  expect(bottom).toBe(1343 - 251);
+  await expect(tray(page)).toHaveCSS('margin-bottom', '251px');
+  // The tray is there before the end of its movement.
+  await expect.poll(() => tray(page).evaluate((element) => element.getBoundingClientRect().bottom)).toBe(1343 - 251);
 });
 
 test('the text in the bar of the project cannot be selected, and the text of the project can', async ({ page }) => {

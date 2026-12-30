@@ -38,9 +38,9 @@ test('an unknown address shows the 404 picture and a way home', async ({ page })
 
 test('the end of the page shows the four small flags', async ({ page }) => {
   await page.goto('/');
-  const flags = page.getByRole('img', { name: 'The flags of Valencia' });
+  const flags = page.getByRole('group', { name: 'Colors of the page' });
   await expect(flags).toBeVisible();
-  await expect(flags.locator('[data-flag]')).toHaveCount(4);
+  await expect(flags.getByRole('button')).toHaveCount(4);
   await expect(flags.locator('[data-flag="madrid"] .white')).toHaveCount(7);
   await expect(flags.locator('[data-flag="europe"] .yellow')).toHaveCount(12);
   await expect(flags.locator('[data-flag="madrid"] .red')).toHaveCSS('fill', 'rgb(200, 16, 46)');
