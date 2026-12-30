@@ -13,8 +13,8 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 size, origin; // in CSS pixels, from the top left
-uniform float scale, time, front, strength, border, cell;
-uniform vec3 colors[4];
+uniform float scale, rows, time, front, strength, border, cell, soft, veil;
+uniform vec3 colors[4], bars;
 out vec4 pixel;
 
 float hash(vec2 p) {
@@ -48,11 +48,19 @@ float borderAt(vec2 p, float behind) {
 }
 
 void main() {
-  vec2 p = vec2(gl_FragCoord.x / scale, size.y - gl_FragCoord.y / scale);
+  // The height of the screen changes a little while the bar of a phone opens.
+  vec2 p = vec2(gl_FragCoord.x / scale, size.y * (1.0 - gl_FragCoord.y / rows));
+  // The bars of a phone are at the top and the bottom, and nothing can go behind them. So the wave ends softly there,
+  // and the veil hides the end of the page below it.
+  float ending = soft * (1.0 - smoothstep(0.0, 30.0, min(p.y, size.y - p.y)));
+  float edge = veil * ending;
   float behind = behindAt(p);
   float rim = borderAt(p, behind);
   // Nothing to draw far from the front.
-  if (behind < -90.0 || (behind > 760.0 && rim < 0.004)) discard;
+  if (behind < -150.0 || (behind > 760.0 && rim < 0.004)) {
+    pixel = vec4(bars * edge, edge);
+    return;
+  }
 
   vec2 away = p - origin;
   float turn = atan(away.y, away.x) / 6.2831853;
@@ -62,7 +70,7 @@ void main() {
 
   // The band has a bright ring in it, and a long tail that ends softly.
   float ends = 1.0 - smoothstep(440.0, 760.0, behind);
-  float band = behind < 0.0 ? exp(-pow(behind / 52.0, 2.0)) : exp(-behind / 170.0);
+  float band = behind < 0.0 ? exp(-pow(behind / 52.0, 2.0)) * smoothstep(-150.0, -40.0, behind) : exp(-behind / 170.0);
   float ring = exp(-pow((behind - 16.0) / 20.0, 2.0));
   float cover = (0.78 * band + 0.2 * ring) * strength * ends;
   color = mix(color, vec3(1), 0.62 * ring);
@@ -81,17 +89,21 @@ void main() {
   color = mix(color, hue(turn * 2.0 + 0.3 + late * 0.0016), dot);
   cover = max(cover, dot);
 
-  pixel = vec4(color * cover, cover);
+  cover *= 1.0 - ending;
+  pixel = mix(vec4(color * cover, cover), vec4(bars, 1), edge);
 }`;
 
-const UNIFORMS = ['size', 'origin', 'scale', 'time', 'front', 'strength', 'border', 'cell', 'colors'] as const;
+const UNIFORMS = ['size', 'origin', 'scale', 'rows', 'time', 'front', 'strength', 'border', 'cell', 'soft', 'veil', 'bars', 'colors'] as const;
 
 export interface Wave {
   canvas: HTMLCanvasElement;
   /** Puts the wave at a place of the screen. */
   start(origin: [number, number], colors: RGB[]): void;
-  /** `front` is the radius of the wave in CSS pixels. `strength` is for its colour, and `border` for what stays at the border. */
-  draw(time: number, front: number, strength: number, border: number): void;
+  /**
+   * `front` is the radius of the wave in CSS pixels. `strength` is for its colour, and `border` for what stays at the border.
+   * On a phone, `veil` is how much the top and the bottom of the page have the colour `bars`.
+   */
+  draw(moment: { time: number; front: number; strength: number; border: number; veil: number; bars: RGB }): void;
 }
 
 /** Gives nothing if the browser has no WebGL 2. */
@@ -118,6 +130,7 @@ export function wave(): Wave | undefined {
     (typeof UNIFORMS)[number],
     WebGLUniformLocation | null
   >;
+  let wide = 0;
   // The first drawing of a program takes the longest, so it happens here, with nothing to see.
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -129,13 +142,18 @@ export function wave(): Wave | undefined {
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(at.size, width, height);
+      wide = width;
+      gl.uniform1f(at.rows, canvas.height);
       gl.uniform2f(at.origin, x, y);
       gl.uniform1f(at.scale, scale);
+      gl.uniform1f(at.soft, matchMedia('(pointer: coarse)').matches ? 1 : 0);
       gl.uniform1f(at.cell, width > 760 ? 11 : 8);
       gl.uniform3fv(at.colors, colors.flat().map((part) => part / 255));
     },
-    draw(time, front, strength, border) {
+    draw({ time, front, strength, border, veil, bars }) {
+      gl.uniform2f(at.size, wide, canvas.clientHeight || document.documentElement.clientHeight);
+      gl.uniform1f(at.veil, veil);
+      gl.uniform3fv(at.bars, bars.map((part) => part / 255));
       gl.uniform1f(at.time, time);
       gl.uniform1f(at.front, front);
       gl.uniform1f(at.strength, strength);

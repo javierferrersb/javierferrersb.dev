@@ -44,6 +44,10 @@
 :root[data-waving='old'] body {
   view-transition-name: page;
 }
+/* The bars of Safari have this colour. The page has its own background above it. */
+:root[data-waving] body {
+  background: var(--before);
+}
 /* Its picture has no background, so its edges do not show. */
 :root[data-waving='old'] {
   background: var(--before);
