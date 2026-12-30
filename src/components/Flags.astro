@@ -1,8 +1,12 @@
 ---
-/** The flags of Valencia, Madrid, Spain and the EU in dots. One unit is one dot, and each flag has 17 by 11. */
+/**
+ * The flags of Valencia, Madrid, Spain and the EU in dots. One unit is one dot, and each flag has 17 by 11.
+ * A press on one gives its colours to the site (`scripts/flag-buttons.ts`).
+ */
+import { flags } from '../data/colors';
+
 type Dot = [x: number, y: number];
 const WIDTH = 17;
-const STEP = WIDTH + 4;
 const RED_STRIPES = [2, 4, 6, 8];
 /** The edge of the crown next to the blue part of the flag of Valencia. */
 const crown = Array.from({ length: 11 }, (_, y): Dot => [y % 2 ? 5 : 4, y]);
@@ -10,31 +14,44 @@ const crown = Array.from({ length: 11 }, (_, y): Dot => [y % 2 ? 5 : 4, y]);
 const madrid: Dot[] = [[2, 3], [6, 3], [10, 3], [14, 3], [4, 7], [8, 7], [12, 7]];
 /** Twelve stars, counted from the middle. */
 const europe: Dot[] = [[0, -4], [2, -3], [3, -2], [4, 0], [3, 2], [2, 3], [0, 4], [-2, 3], [-3, 2], [-4, 0], [-3, -2], [-2, -3]];
-const total = 3 * STEP + WIDTH;
 ---
 
-<svg class="flags" viewBox={`0 0 ${total} 11`} role="img" aria-label="The flags of Valencia, Madrid, Spain and the European Union">
-  <pattern id="dots" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r=".44" fill="#fff" /></pattern>
-  <mask id="dotted"><rect width={total} height="11" fill="url(#dots)" /></mask>
-  <g mask="url(#dotted)">
-    <g data-flag="valencia">
-      <rect class="yellow" width={WIDTH} height="11" />
-      {RED_STRIPES.map((y) => <rect class="red" y={y} width={WIDTH} height="1" />)}
-      <rect class="blue" width="4" height="11" />
-      <rect class="red" x="4" width="2" height="11" />
-      {crown.map(([x, y]) => <rect class="yellow" x={x} y={y} width="1" height="1" />)}
-    </g>
-    <g data-flag="madrid" transform={`translate(${STEP})`}>
-      <rect class="red" width={WIDTH} height="11" />
-      {madrid.map(([x, y]) => <rect class="white" x={x} y={y} width="1" height="1" />)}
-    </g>
-    <g data-flag="spain" transform={`translate(${2 * STEP})`}>
-      <rect class="red" width={WIDTH} height="11" />
-      <rect class="yellow" y="3" width={WIDTH} height="5" />
-    </g>
-    <g data-flag="europe" transform={`translate(${3 * STEP})`}>
-      <rect class="blue" width={WIDTH} height="11" />
-      {europe.map(([x, y]) => <rect class="yellow" x={x + 8} y={y + 5} width="1" height="1" />)}
-    </g>
-  </g>
-</svg>
+<div class="flags" role="group" aria-label="Colors of the page">
+  <button type="button" data-flag="valencia" aria-label={flags.valencia.label} title={flags.valencia.label} aria-pressed="false">
+    <svg viewBox={`0 0 ${WIDTH} 11`} aria-hidden="true">
+      <pattern id="dots" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r=".44" fill="#fff" /></pattern>
+      <mask id="dotted"><rect width={WIDTH} height="11" fill="url(#dots)" /></mask>
+      <g mask="url(#dotted)">
+        <rect class="yellow" width={WIDTH} height="11" />
+        {RED_STRIPES.map((y) => <rect class="red" y={y} width={WIDTH} height="1" />)}
+        <rect class="blue" width="4" height="11" />
+        <rect class="red" x="4" width="2" height="11" />
+        {crown.map(([x, y]) => <rect class="yellow" x={x} y={y} width="1" height="1" />)}
+      </g>
+    </svg>
+  </button>
+  <button type="button" data-flag="madrid" aria-label={flags.madrid.label} title={flags.madrid.label} aria-pressed="false">
+    <svg viewBox={`0 0 ${WIDTH} 11`} aria-hidden="true">
+      <g mask="url(#dotted)">
+        <rect class="red" width={WIDTH} height="11" />
+        {madrid.map(([x, y]) => <rect class="white" x={x} y={y} width="1" height="1" />)}
+      </g>
+    </svg>
+  </button>
+  <button type="button" data-flag="spain" aria-label={flags.spain.label} title={flags.spain.label} aria-pressed="false">
+    <svg viewBox={`0 0 ${WIDTH} 11`} aria-hidden="true">
+      <g mask="url(#dotted)">
+        <rect class="red" width={WIDTH} height="11" />
+        <rect class="yellow" y="3" width={WIDTH} height="5" />
+      </g>
+    </svg>
+  </button>
+  <button type="button" data-flag="europe" aria-label={flags.europe.label} title={flags.europe.label} aria-pressed="false">
+    <svg viewBox={`0 0 ${WIDTH} 11`} aria-hidden="true">
+      <g mask="url(#dotted)">
+        <rect class="blue" width={WIDTH} height="11" />
+        {europe.map(([x, y]) => <rect class="yellow" x={x + 8} y={y + 5} width="1" height="1" />)}
+      </g>
+    </svg>
+  </button>
+</div>

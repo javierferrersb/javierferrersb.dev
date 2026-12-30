@@ -1,6 +1,7 @@
 import type { Picture } from './drawing/tools';
 import { TAU, smooth } from './math';
-import { blend, onSchemeChange, palette, quiet, reducedMotion } from './motion';
+import { onSchemeChange, palette, quiet, reducedMotion } from './motion';
+import { blend } from './page-colors';
 
 /** The pictures, by the name that a project gives in its `figure` field. Each one loads on its own. */
 const files = import.meta.glob<Picture>('./pictures/*.ts', { import: 'default' });

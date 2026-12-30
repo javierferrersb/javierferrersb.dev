@@ -79,7 +79,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--accent);
 }
 .prose code {
   font: inherit;
@@ -159,7 +159,7 @@ a.row {
   height: var(--dot);
 }
 .job:first-child .row:first-child::after {
-  background: var(--blue);
+  background: var(--accent);
 }
 /* An earlier position in the same company, without the name again. */
 .job .row-year {
@@ -221,7 +221,7 @@ a.row {
     height: 12px;
     margin-left: 8px;
     fill: none;
-    stroke: var(--blue);
+    stroke: var(--accent);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
