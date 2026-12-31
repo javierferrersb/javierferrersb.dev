@@ -135,27 +135,63 @@ test('the page breathes in towards the flag before the wave leaves it', async ({
         one.currentTime = time;
       });
       const style = (part: string) => getComputedStyle(document.documentElement, `::view-transition-${part}`);
-      return { moving: parts.length, height: parseFloat(style('old(page)').height), shown: Number(style('new(root)').opacity), rest: Number(style('old(page)').opacity), size: new DOMMatrix(style('old(page)').transform).m11, radius: parseFloat(style('new(root)').clipPath.slice('circle('.length)) };
+      return {
+        moving: parts.length,
+        height: parseFloat(style('old(page)').height),
+        shown: Number(style('new(root)').opacity),
+        rest: Number(style('old(page)').opacity),
+        size: new DOMMatrix(style('old(page)').transform).m11,
+        radius: parseFloat(style('group(root)').width) / 2,
+      };
     }, time);
-  await expect.poll(async () => (await at(0)).moving).toBe(5);
+  await expect.poll(async () => (await at(0)).moving).toBe(6);
   expect(await at(0)).toMatchObject({ size: 1, shown: 0, rest: 1 });
   // In the breath the old page gets much smaller, and nothing of the new page shows.
   const held = await at(680);
+  // The link that waits above the page does not show in the small page.
+  await expect(page.locator('.skip')).toHaveCSS('visibility', 'hidden');
   // Also with what is above the screen.
   expect(held.height).toBeGreaterThan(tall - 2);
   expect(held.size).toBeCloseTo(page.viewportSize()!.height > page.viewportSize()!.width ? 0.44 : 0.32);
   expect(held.shown).toBe(0);
   const crossing = await at(1300);
-  // A phone shows such a long page only without a blur.
-  const tallScreen = page.viewportSize()!.height > page.viewportSize()!.width;
-  const blur = await page.evaluate(() => getComputedStyle(document.documentElement, '::view-transition-old(page)').filter);
-  expect(blur === 'none').toBe(tallScreen);
+  // A blur of such a long page is too much work for a laptop, and a phone does not show it.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement, '::view-transition-old(page)').filter)).toBe('none');
   // Nothing of the old page stays beside the new one.
-  if (tallScreen) expect((await at(1920)).rest).toBeLessThan(0.02);
+  expect((await at(1920)).rest).toBeLessThan(0.02);
   expect(crossing.radius).toBeGreaterThan(100);
   expect(crossing.shown).toBe(1);
   // Behind the wave, the page is at its top.
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('the new page has its true size in every wave, not only in the first one', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Spain', 'European Union']) {
+    await flag(page, name).click();
+    await expect(page.locator('html')).toHaveAttribute('data-waving', 'new');
+    const width = () =>
+      page.evaluate(() => parseFloat(getComputedStyle(document.documentElement, '::view-transition-new(root)').width) - innerWidth);
+    await expect.poll(async () => Math.abs(await width())).toBeLessThan(1);
+    await expect(page.locator('html')).not.toHaveAttribute('data-waving');
+    await expect(page.locator('.wave')).toHaveCount(0);
+  }
+});
+
+test('the page prepares the wave near the flags, and leaves nothing behind', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver((changes) =>
+      changes.forEach(({ addedNodes }) => addedNodes.forEach((node) => node instanceof HTMLElement && seen.push(node.className))),
+    ).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/');
+  const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  await flag(page, 'Spain').scrollIntoViewIfNeeded();
+  await expect.poll(seen).toEqual(expect.arrayContaining(['wave', 'rehearsal']));
+  await expect(page.locator('.wave, .rehearsal')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-waving');
 });
 
 test('after the wave, its color stays at the border for a moment, and the page is free', async ({ page }) => {
