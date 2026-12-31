@@ -7,6 +7,18 @@ group: personal
 order: 1
 figure: website
 built: [Astro, TypeScript, CSS, WebGL 2, Playwright]
+links:
+  - { label: Code, href: "https://github.com/javierferrersb/javierferrersb.dev" }
+shots:
+  - src: ../../assets/projects/website-home.png
+    dark: ../../assets/projects/website-home-dark.png
+    alt: The home page, with the flag of dots
+  - src: ../../assets/projects/website-project.png
+    dark: ../../assets/projects/website-project-dark.png
+    alt: A project, open over the home page
+  - src: ../../assets/projects/website-colors.png
+    dark: ../../assets/projects/website-colors-dark.png
+    alt: The home page in the colours of the flag of Spain
 details:
   - name: Flag
     text: "WebGL 2 draws the flag. A small program on the graphics chip calculates the size and the colour of each dot, so the script sends only two numbers for each frame. A browser without WebGL 2 gets the same flag on a normal canvas."
