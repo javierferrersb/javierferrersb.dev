@@ -475,3 +475,24 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('links to other sites open in a new tab, and links in this site do not', async ({ page, request }) => {
+  for (const path of ['/', ...(await projectsOf(page)).map((project) => project.path)]) {
+    const html = await (await request.get(path)).text();
+    const links = [...html.matchAll(/<a\s[^>]*>/g)].map(([link]) => link);
+    const others = links.filter((link) => /href="https?:/.test(link));
+    // GitHub and LinkedIn, at the top and at the end.
+    expect(others.length, path).toBeGreaterThanOrEqual(4);
+    for (const link of links) expect(link.includes('target="_blank"'), `${path}: ${link}`).toBe(others.includes(link));
+  }
+});
+
+test('a link of an open project opens a new tab, and the project stays open', async ({ page, context }) => {
+  // The test does not need the other sites themselves.
+  await context.route(/^https:/, (route) => route.fulfill({ contentType: 'text/html', body: 'Another site' }));
+  await openProject(page, 'trivia');
+  const [tab] = await Promise.all([context.waitForEvent('page'), tray(page).getByRole('link', { name: 'Microsoft Store' }).click()]);
+  await expect(tab).toHaveURL('https://apps.microsoft.com/detail/9pgp0k5fgxgz');
+  await expect(tray(page)).toBeVisible();
+  await expect(page).toHaveURL('/projects/trivia/');
+});
