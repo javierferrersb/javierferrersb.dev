@@ -8,6 +8,7 @@ order: 2
 figure: capture
 built: [Rust, Win32, Direct2D, DirectComposition]
 links:
+  - { label: Microsoft Store, href: "https://apps.microsoft.com/detail/9nv6cb3b7097" }
   - { label: Download, href: "https://github.com/javierferrersb/cornershot/releases/latest" }
   - { label: Code, href: "https://github.com/javierferrersb/cornershot" }
 shots:

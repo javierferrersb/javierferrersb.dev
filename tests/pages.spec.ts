@@ -443,7 +443,12 @@ test('Cornershot is the second project, with its links and its screenshots', asy
   const project = page.locator('dialog.tray .project');
   await expect(project.getByRole('heading', { name: 'Cornershot' })).toBeVisible();
   const links = await project.locator('.actions a').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
-  expect(links).toEqual(['https://github.com/javierferrersb/cornershot/releases/latest', 'https://github.com/javierferrersb/cornershot']);
+  expect(links).toEqual([
+    'https://apps.microsoft.com/detail/9nv6cb3b7097',
+    'https://github.com/javierferrersb/cornershot/releases/latest',
+    'https://github.com/javierferrersb/cornershot',
+  ]);
+  await expect(project.locator('.actions a').first()).toHaveText('Microsoft Store');
   await expect(project.locator('.gallery .slide')).toHaveCount(4);
 });
 
