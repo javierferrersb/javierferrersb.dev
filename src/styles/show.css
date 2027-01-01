@@ -23,9 +23,13 @@
   padding: 24px var(--side);
   overflow: auto hidden;
   overscroll-behavior-x: contain;
+  /* It stops at a picture only if it is near one. The pictures are large, so to always do that feels stiff. */
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--side);
   scrollbar-width: none;
 }
 .show .thumb {
+  scroll-snap-align: start;
   height: var(--tall);
   /* A wide picture leaves a part of the next one in view. */
   width: min(var(--tall) * var(--ratio), 86cqw);

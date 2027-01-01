@@ -168,13 +168,15 @@
 .gallery-step[data-step='1'] {
   right: max(16px, env(safe-area-inset-right), 50% - 780px);
 }
-.gallery-step svg {
-  transition: opacity 200ms;
-}
+/* At the first and the last picture, the arrow does not react to a mouse or a press. */
 .gallery-step[aria-disabled='true'] {
+  --size: 1;
+  background: var(--raised);
   cursor: default;
 }
-.gallery-step[aria-disabled='true'] svg {
+.gallery-step[aria-disabled='true'] [data-icon] {
+  --move-x: 0px;
+  --size: 1;
   opacity: 0.3;
 }
 @media (max-width: 699px) {

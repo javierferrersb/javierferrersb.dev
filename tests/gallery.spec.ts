@@ -563,3 +563,47 @@ for (const during of [false, true])
     await expect(page.locator('.flyer')).toHaveCount(0);
     await expect(tray(page).locator('.show .thumb').first()).toBeVisible();
   });
+
+/** How far each picture of the playground is from the place where the row stops. */
+const stops = (page: Page) =>
+  tray(page).locator('.show-row').evaluate((row: HTMLElement) => {
+    const side = parseFloat(getComputedStyle(row).paddingLeft);
+    return [...row.querySelectorAll<HTMLElement>('.thumb')].map((picture) => Math.round(picture.offsetLeft - row.offsetLeft - side - row.scrollLeft));
+  });
+
+test('the row of the playground stops at a picture after a swipe that ends near one', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  const way = (await stops(page))[1];
+  const from = await middle(first);
+  // The finger stops some pixels before the second picture. The first ones of a swipe do not count.
+  await drag(page, { x: from.x + 60, y: from.y }, { x: -(way - 10) });
+  await expect.poll(async () => Math.abs((await stops(page))[1])).toBeLessThanOrEqual(1);
+});
+
+test('the arrows of the playground stop at each picture, and the zoom under the mouse does not move the row', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'A phone has no arrows');
+  await openProject(page, 'season-colors');
+  const row = tray(page).locator('.show-row');
+  await row.locator('[data-scroll="1"]').click();
+  await still(page);
+  expect(Math.abs((await stops(page))[1])).toBeLessThanOrEqual(1);
+  const place = () => row.evaluate((el) => el.scrollLeft);
+  const before = await place();
+  await row.locator('.thumb').nth(1).hover({ position: { x: 60, y: 60 } });
+  await page.waitForTimeout(600);
+  expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+  // To the end, and then back to the first one. Each press goes one picture on.
+  for (let i = 0; i < 4 && (await row.getAttribute('data-after')) !== null; i++) {
+    await row.locator('[data-scroll="1"]').click();
+    await still(page);
+  }
+  await expect(row).not.toHaveAttribute('data-after');
+  for (let i = 0; i < 4 && (await row.getAttribute('data-before')) !== null; i++) {
+    await row.locator('[data-scroll="-1"]').click();
+    await still(page);
+  }
+  expect((await stops(page))[0]).toBe(0);
+});
