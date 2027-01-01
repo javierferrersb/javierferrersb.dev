@@ -4,7 +4,7 @@ summary: A native Google Tasks app for Windows
 year: "2026"
 period: Feb 2026 – Mar 2026
 group: personal
-order: 3
+order: 4
 figure: tasks
 built: [C#, .NET 10, WinUI 3, Google Tasks API]
 links:

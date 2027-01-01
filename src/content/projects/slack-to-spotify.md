@@ -5,7 +5,7 @@ short: Songs from Slack to a playlist
 year: "2025"
 period: Feb 2025
 group: personal
-order: 6
+order: 7
 figure: equaliser
 built: [Python, Flask, Slack API, Spotify API]
 links:

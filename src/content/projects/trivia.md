@@ -4,7 +4,7 @@ summary: A trivia game with over 6,000 visitors
 year: "2022"
 period: Jun 2022 – Jul 2022
 group: personal
-order: 7
+order: 8
 figure: trivia
 built: [Next.js, TypeScript, Material Web, PWA]
 links:

@@ -7,7 +7,7 @@ period: Oct 2025
 context: CDTM Valencia Hackathon
 label: Group project
 group: personal
-order: 5
+order: 6
 figure: calendar
 built: [React, Node.js, Express, MongoDB, GPT-4o mini, Tavily API]
 links:
