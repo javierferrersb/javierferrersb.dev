@@ -421,12 +421,12 @@ test('the home page tells search engines who it is about', async ({ page }) => {
   });
 });
 
-test('the website is the first project, and links to its code but not to itself', async ({ page }) => {
+test('the website is the second project, and links to its code but not to itself', async ({ page }) => {
   await page.goto('/');
-  const first = page.locator('a.row').first();
-  await expect(first.locator('.row-title')).toHaveText('Personal website');
-  await expect(first.locator('.row-note')).toHaveText('The page you are on');
-  await first.click();
+  const second = page.locator('a.row').nth(1);
+  await expect(second.locator('.row-title')).toHaveText('Personal website');
+  await expect(second.locator('.row-note')).toHaveText('The page you are on');
+  await second.click();
   await expect(page).toHaveURL('/projects/website/');
   const project = page.locator('dialog.tray .project');
   await expect(project.getByRole('heading', { name: 'Personal website' })).toBeVisible();
@@ -434,9 +434,9 @@ test('the website is the first project, and links to its code but not to itself'
   await expect(project.getByRole('link', { name: 'Code' })).toHaveAttribute('href', 'https://github.com/javierferrersb/javierferrersb.dev');
 });
 
-test('Cornershot is the second project, with its links and its screenshots', async ({ page }) => {
+test('Cornershot is the first project, with its links and its screenshots', async ({ page }) => {
   await page.goto('/');
-  const row = page.locator('a.row').nth(1);
+  const row = page.locator('a.row').first();
   await expect(row.locator('.row-title')).toHaveText('Cornershot');
   await expect(row).toContainText('A fast screenshot tool for Windows');
   await row.click();

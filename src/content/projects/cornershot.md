@@ -4,7 +4,7 @@ summary: A fast screenshot tool for Windows
 year: "2026"
 period: Dec 2026
 group: personal
-order: 2
+order: 1
 figure: capture
 built: [Rust, Win32, Direct2D, DirectComposition]
 links:
@@ -29,8 +29,10 @@ details:
     text: "A small U-2-Net model finds the person or object in a picture. It is inside the program and runs on your computer, so no picture leaves it."
 ---
 
-You press a shortcut and drag. The picture floats in the corner of the screen, and you can drag it into any app or click it to mark it up. If you ignore it, it goes to your folder.
+The Snipping Tool on Windows is painfully slow. I really like how screenshots work on macOS. I missed that on Windows, so I built it.
 
-It also records video, and copies the text in a picture, or only the person or object in it. You can choose between two themes, Cupertino and Redmond.
+Each screenshot stays in the corner for a moment. You can drag it straight into a chat, or click it to draw on it. It also records video, and it can copy the text in a picture, or just the person or object in it.
 
-It is free and open source, for Windows 11.
+It comes with two themes: Cupertino, inspired by macOS, and Redmond, inspired by Windows 11.
+
+I wrote it in Rust, because being fast was the whole point. It is free and open source, and it runs on Windows 11.
