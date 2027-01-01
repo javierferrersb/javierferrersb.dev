@@ -8,6 +8,7 @@ import { allProjects } from '../data/projects';
 
 const projects = await allProjects();
 const personal = projects.filter((p) => p.data.group === 'personal');
+const playground = projects.filter((p) => p.data.group === 'playground');
 const university = projects.filter((p) => p.data.group === 'university');
 ---
 
@@ -36,6 +37,11 @@ const university = projects.filter((p) => p.data.group === 'university');
   <section class="wrap section" id="projects" aria-labelledby="projects-title">
     <h2 id="projects-title">Projects</h2>
     <ProjectRows projects={personal} />
+  </section>
+
+  <section class="wrap section" id="playground" aria-labelledby="playground-title">
+    <h2 id="playground-title">Playground</h2>
+    <ProjectRows projects={playground} />
   </section>
 
   <section class="wrap section" aria-labelledby="university-title">

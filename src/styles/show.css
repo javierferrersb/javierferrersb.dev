@@ -1,0 +1,131 @@
+/* The playground shows its pictures large, in one row that goes sideways */
+.show {
+  --tall: clamp(260px, 44dvh, 400px);
+  /* The row cuts off what is outside it, so it needs space on all sides for a picture that gets larger under the mouse. */
+  --side: 24px;
+  container-type: inline-size;
+  margin-inline: calc(-1 * var(--side));
+}
+/* The line above it is as wide as the text on a page, and goes from edge to edge in the tray. */
+.show::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin-inline: var(--side);
+  background: var(--line);
+}
+.tray .show::before {
+  margin-inline: 0;
+}
+.show-row {
+  display: flex;
+  gap: 20px;
+  padding: 24px var(--side);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  /* It stops at a picture only if it is near one. The pictures are large, so to always do that feels stiff. */
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+}
+.show .thumb {
+  scroll-snap-align: start;
+  height: var(--tall);
+  /* A wide picture leaves a part of the next one in view. */
+  width: min(var(--tall) * var(--ratio), 86cqw);
+  border-radius: 16px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  /* A little less than a small preview, which has less to grow. */
+  .show .thumb:hover:not(:active) {
+    --size: 1.03;
+    z-index: 1;
+  }
+}
+.show :is(img, video) {
+  object-position: 0 0;
+  /* Chrome does not cut a playing film at the round corners of the button. */
+  border-radius: inherit;
+}
+.show picture {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.show video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.show .thumb svg {
+  width: 52px;
+  height: 52px;
+  padding: 15px;
+}
+.show .thumb[data-playing] svg {
+  display: none;
+}
+/* The arrows lie over the row and take no space in it. A finger does not need them. */
+.show .actions-more {
+  position: sticky;
+  z-index: 2;
+  flex: none;
+  align-items: center;
+  width: 0;
+}
+.show .actions-more:first-child {
+  left: 12px;
+  margin-right: -20px;
+}
+.show .actions-more:last-child {
+  right: 12px;
+  justify-content: end;
+  margin-left: -20px;
+}
+.show .actions-more button {
+  flex: none;
+  background: var(--raised);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.24);
+}
+@media (hover: hover), (min-width: 960px) {
+  .show-row[data-before] .actions-more:first-child,
+  .show-row[data-after] .actions-more:last-child {
+    display: flex;
+  }
+}
+@media (max-width: 699px) {
+  .narrow .show {
+    --side: var(--gutter);
+  }
+}
+@media (max-width: 959px) {
+  .tray .show {
+    --tall: clamp(200px, 34dvh, 360px);
+    --side: 24px;
+  }
+}
+@media (min-width: 700px) and (max-width: 959px) {
+  .tray .show {
+    --side: 32px;
+  }
+}
+/* In the wide tray, the row has the height of the picture, the title and the links beside it. */
+@media (min-width: 960px) {
+  .tray .show {
+    --tall: clamp(240px, 100dvh - 460px, 380px);
+    --side: 32px;
+    grid-area: reel;
+    margin: 0;
+    border-left: 1px solid var(--line);
+  }
+  .tray .project:has(.show) {
+    grid-template: 'head text' auto 'head reel' minmax(0, 1fr) 'links reel' auto / var(--left) minmax(0, 1fr);
+  }
+  .tray .project:has(.show) .prose {
+    padding-bottom: 28px;
+    mask: none;
+  }
+}

@@ -34,9 +34,13 @@ const { project, next } = Astro.props;
 <script>
   import { Figure, load } from '../../scripts/figure';
   import { galleries } from '../../scripts/gallery';
+  import { loops } from '../../scripts/loops';
   import { arrived } from '../../scripts/motion';
+  import { overflow } from '../../scripts/overflow';
 
   galleries();
+  document.querySelectorAll<HTMLElement>('[data-row]').forEach(overflow);
+  loops(document);
   const canvas = document.querySelector<HTMLCanvasElement>('.figure')!;
   // It loads while the page arrives, and then it moves.
   load(canvas.dataset.figure!);

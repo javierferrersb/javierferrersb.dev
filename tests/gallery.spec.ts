@@ -442,3 +442,168 @@ for (const flick of [false, true])
     const back = places.slice(places.lastIndexOf(furthest));
     back.slice(1).forEach((place, i) => expect(place).toBeLessThanOrEqual(back[i] + 0.1));
   });
+
+for (const slug of ['dotworkout', 'season-colors'])
+  test(`the video of ${slug} fills its frame, without empty bands`, async ({ page }) => {
+    await openGallery(page, slug);
+    const film = page.locator('.gallery .film');
+    await expect(film).toBeVisible();
+    const [box, shape] = await film.evaluate((el) => {
+      const video = el.querySelector('video')!;
+      return [(el as HTMLElement).offsetWidth / (el as HTMLElement).offsetHeight, video.width / video.height];
+    });
+    expect(Math.abs(box / shape - 1)).toBeLessThan(0.01);
+  });
+
+const films = (page: Page) =>
+  page.evaluate(() => {
+    const [loop, film] = ['.tray .show video', '.gallery .film video'].map((name) => document.querySelector<HTMLVideoElement>(name)!);
+    return { loop: !loop.paused, film: !film.paused };
+  });
+
+test('the playground shows its pictures large, in a row that goes on at the side', async ({ page, isMobile }) => {
+  await openProject(page, 'season-colors');
+  const row = tray(page).locator('.show-row');
+  const pictures = row.locator('.thumb');
+  await expect(pictures).toHaveCount(4);
+  await expect(row.locator('img').first()).toBeVisible();
+  const [first, second] = [(await pictures.nth(0).boundingBox())!, (await pictures.nth(1).boundingBox())!];
+  const box = (await row.boundingBox())!;
+  expect(first.height).toBeGreaterThanOrEqual(200);
+  // The row cuts off what is outside it, so a picture that gets 5% larger and 3 pixels higher needs this space.
+  const zoom = first.height * 0.025 + 3;
+  for (const space of [first.y - box.y, box.y + box.height - first.y - first.height, first.x - box.x]) expect(space).toBeGreaterThanOrEqual(zoom);
+  // The whole first picture, and a part of the next one.
+  expect(first.x).toBeGreaterThanOrEqual(box.x);
+  expect(first.x + first.width).toBeLessThan(box.x + box.width);
+  expect(second.x).toBeLessThan(box.x + box.width - 40);
+  // Only the row goes sideways, and not the text around it.
+  expect(await tray(page).locator('[data-content]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  const next = row.locator('[data-scroll="1"]');
+  if (isMobile) return expect(next).toBeHidden();
+  await next.click();
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  await expect(row.locator('[data-scroll="-1"]')).toBeVisible();
+});
+
+test('the film of the playground plays by itself, goes on in the gallery, and then in the row again', async ({ page }) => {
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(() => films(page)).toEqual({ loop: true, film: false });
+  await expect(first.locator('svg')).toBeHidden();
+  await first.click();
+  await expect.poll(() => films(page)).toEqual({ loop: false, film: true });
+  await page.keyboard.press('Escape');
+  await expect(gallery(page)).toHaveCount(0);
+  await expect.poll(() => films(page)).toEqual({ loop: true, film: false });
+  await expect(first).toBeVisible();
+});
+
+test('the film of the playground waits for a press if someone does not want motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  expect((await films(page)).loop).toBe(false);
+  await expect(first.locator('svg')).toBeVisible();
+});
+
+test('a picture of the playground goes back to its place in the row, also after a change in the gallery', async ({ page }) => {
+  await openGallery(page, 'season-colors');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '3');
+  await page.keyboard.press('Escape');
+  await expect(gallery(page)).toHaveCount(0);
+  // The row shows the picture that was open last.
+  await expect(tray(page).locator('.show .thumb').nth(3)).toBeInViewport({ ratio: 0.9 });
+  for (const picture of await tray(page).locator('.show .thumb').all()) await expect(picture).toHaveCSS('visibility', 'visible');
+});
+
+for (const during of [false, true])
+  test(`a swipe down ${during ? 'during the opening ' : ''}sends the picture of the playground back to its place`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+    await openProject(page, 'season-colors');
+    await page.evaluate((during) => {
+      const button = document.querySelector<HTMLElement>('.tray .show .thumb')!;
+      button.click();
+      const gallery = document.querySelector<HTMLElement>('dialog.gallery[open]')!;
+      if (during)
+        gallery.getAnimations({ subtree: true }).forEach((animation) => {
+          animation.pause();
+          animation.currentTime = 150;
+        });
+      // At the start of the way home, it looks at the first and the last place of the picture.
+      new MutationObserver(() => {
+        if (gallery.dataset.flying !== 'home') return;
+        const flyer = gallery.querySelector('.flyer')!;
+        const all = gallery.querySelector('.sky')!.getAnimations({ subtree: true });
+        const at = (end: boolean) => {
+          all.forEach((animation) => (animation.currentTime = end ? Number(animation.effect!.getComputedTiming().endTime) : 0));
+          const { x, y, width, height } = flyer.getBoundingClientRect();
+          return { place: [x, y, width, height], opacity: getComputedStyle(flyer).opacity };
+        };
+        const last = at(true);
+        const { x, y, width, height } = button.getBoundingClientRect();
+        Object.assign(window, { seen: { last, first: at(false), home: [x, y, width, height] } });
+      }).observe(gallery, { attributes: true, attributeFilter: ['data-flying'] });
+    }, during);
+    if (!during) await still(page);
+    const box = (await gallery(page).locator('.film').boundingBox())!;
+    await drag(page, await middle(gallery(page).locator('.slides')), { y: 150 });
+    await expect(gallery(page)).toHaveCount(0);
+    type Look = { place: number[]; opacity: string };
+    const { first, last, home } = await page.evaluate(() => (window as unknown as { seen: { first: Look; last: Look; home: number[] } }).seen);
+    // It starts where the finger left it, and it does not fade on its way.
+    if (!during) expect(first.place[1]).toBeGreaterThan(box.y + 80);
+    expect(last.opacity).toBe('1');
+    last.place.forEach((value, i) => expect(Math.abs(value - home[i])).toBeLessThan(1));
+    await expect(page.locator('.flyer')).toHaveCount(0);
+    await expect(tray(page).locator('.show .thumb').first()).toBeVisible();
+  });
+
+/** How far each picture of the playground is from the place where the row stops. */
+const stops = (page: Page) =>
+  tray(page).locator('.show-row').evaluate((row: HTMLElement) => {
+    const side = parseFloat(getComputedStyle(row).paddingLeft);
+    return [...row.querySelectorAll<HTMLElement>('.thumb')].map((picture) => Math.round(picture.offsetLeft - row.offsetLeft - side - row.scrollLeft));
+  });
+
+test('the row of the playground stops at a picture after a swipe that ends near one', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  const way = (await stops(page))[1];
+  const from = await middle(first);
+  // The finger stops some pixels before the second picture. The first ones of a swipe do not count.
+  await drag(page, { x: from.x + 60, y: from.y }, { x: -(way - 10) });
+  await expect.poll(async () => Math.abs((await stops(page))[1])).toBeLessThanOrEqual(1);
+});
+
+test('the arrows of the playground stop at each picture, and the zoom under the mouse does not move the row', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'A phone has no arrows');
+  await openProject(page, 'season-colors');
+  const row = tray(page).locator('.show-row');
+  await row.locator('[data-scroll="1"]').click();
+  await still(page);
+  expect(Math.abs((await stops(page))[1])).toBeLessThanOrEqual(1);
+  const place = () => row.evaluate((el) => el.scrollLeft);
+  const before = await place();
+  await row.locator('.thumb').nth(1).hover({ position: { x: 60, y: 60 } });
+  await page.waitForTimeout(600);
+  expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+  // To the end, and then back to the first one. Each press goes one picture on.
+  for (let i = 0; i < 4 && (await row.getAttribute('data-after')) !== null; i++) {
+    await row.locator('[data-scroll="1"]').click();
+    await still(page);
+  }
+  await expect(row).not.toHaveAttribute('data-after');
+  for (let i = 0; i < 4 && (await row.getAttribute('data-before')) !== null; i++) {
+    await row.locator('[data-scroll="-1"]').click();
+    await still(page);
+  }
+  expect((await stops(page))[0]).toBe(0);
+});

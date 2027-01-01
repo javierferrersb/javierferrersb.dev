@@ -1,4 +1,5 @@
 import { limit } from '../math';
+import { resume } from '../loops';
 import { hush, reducedMotion } from '../motion';
 import { flight, itemOf, warm } from './flight';
 import { swipe } from './swipe';
@@ -34,10 +35,13 @@ function go(slides: HTMLElement, index: number) {
 
 function open(button: HTMLElement, pressed: MouseEvent) {
   const project = button.closest('.project')!;
-  const previews = [...project.querySelectorAll<HTMLElement>('.reel .thumb')];
+  const previews = [...project.querySelectorAll<HTMLElement>('.reel .thumb, .show .thumb')];
   const index = Number(button.dataset.open);
   const gallery = project.querySelector<HTMLDialogElement>('dialog.gallery')!;
   const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
+  /** The film that plays in the page, and the same one here. Each goes on where the other one was. */
+  const loop = project.querySelector<HTMLVideoElement>('.show video');
+  const film = loop && gallery.querySelector<HTMLVideoElement>('.film video');
   let current: ReturnType<typeof flight> | undefined;
   let closing = false;
 
@@ -49,6 +53,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
     zoomed.clear();
     pull.reset();
     gallery.querySelectorAll('video').forEach((video) => video.currentTime > 0 && rewind(video));
+    if (loop) resume(loop);
     hush(0);
   };
   /** `fall` is how far the picture still goes down, after a swipe. */
@@ -58,6 +63,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
     const from = zoomed.clear();
     gallery.dataset.flying = 'home';
     gallery.querySelectorAll('video').forEach((video) => video.pause());
+    if (film?.currentTime) loop!.currentTime = film.currentTime;
     if (reducedMotion.matches) return closed();
     [...slides.children].forEach((slide) => itemOf(slide).getAnimations().forEach((animation) => animation.cancel()));
     // The opening was for another picture if someone swiped to the side.
@@ -65,7 +71,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
       current?.clear();
       current = undefined;
     }
-    current ??= flight(gallery, previews, slideOf(slides));
+    current ??= flight(gallery, previews, slideOf(slides), true);
     current.close(fall, from).then(closed, closed);
   };
   const pull = swipe(gallery, slides, close);
@@ -141,12 +147,18 @@ function open(button: HTMLElement, pressed: MouseEvent) {
     previews.forEach((preview) => (preview.style.visibility = ''));
     zoomed.clear();
     pull.stop();
+    if (loop) resume(loop);
   };
 
   // Nothing behind the gallery has to move while it covers the page.
   hush(Infinity);
   if (!reducedMotion.matches) gallery.dataset.flying = '';
   warm(project);
+  loop?.pause();
+  if (film && loop.currentTime) {
+    film.preload = 'auto';
+    film.currentTime = loop.currentTime;
+  }
   gallery.showModal();
   slides.scrollLeft = index * slides.clientWidth;
   // A press on the video's own preview is a press on play.
@@ -172,7 +184,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
 /** The project galleries: the previews below a project open them, the ones inside choose the slide, and videos start from their play button. */
 export function galleries() {
   document.addEventListener('pointerover', ({ target }) => {
-    const reel = (target as Element).closest('.reel');
+    const reel = (target as Element).closest('.reel, .show');
     if (reel) warm(reel.parentElement!);
   });
   document.addEventListener('click', (event) => {

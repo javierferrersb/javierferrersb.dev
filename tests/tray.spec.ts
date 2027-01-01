@@ -210,7 +210,8 @@ test('on a small phone, every project has one short line and its technologies at
     const line = project.locator('.meta span').filter({ visible: true });
     await expect(line, name).toHaveCount(1);
     expect((await line.boundingBox())!.height, name).toBeLessThan(26);
-    await expect(project.locator('.prose > :last-child'), name).toHaveText(/^Built with \S/);
+    // The short pages of the playground do not tell it.
+    if (!(await project.locator('.show').count())) await expect(project.locator('.prose > :last-child'), name).toHaveText(/^Built with \S/);
     await tray(page).locator('[data-next]').click();
   }
 });

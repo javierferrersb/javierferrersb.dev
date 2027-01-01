@@ -168,13 +168,15 @@
 .gallery-step[data-step='1'] {
   right: max(16px, env(safe-area-inset-right), 50% - 780px);
 }
-.gallery-step svg {
-  transition: opacity 200ms;
-}
+/* At the first and the last picture, the arrow does not react to a mouse or a press. */
 .gallery-step[aria-disabled='true'] {
+  --size: 1;
+  background: var(--raised);
   cursor: default;
 }
-.gallery-step[aria-disabled='true'] svg {
+.gallery-step[aria-disabled='true'] [data-icon] {
+  --move-x: 0px;
+  --size: 1;
   opacity: 0.3;
 }
 @media (max-width: 699px) {
@@ -266,10 +268,13 @@
   transform-origin: 0 0;
   -webkit-user-drag: none;
 }
+.slide:has(.film) {
+  container-type: size;
+}
 .film {
   position: relative;
-  max-width: 100%;
-  height: 100%;
+  /* As large as the slide allows in both directions, always in the shape of the film. */
+  height: min(100cqh, 100cqw / (var(--shape)));
   aspect-ratio: var(--shape);
   overflow: hidden;
   border-radius: 32px;

@@ -18,6 +18,12 @@ export function overflow(row: HTMLElement) {
 
   /** Where the row goes for the next item that is not completely in view. It stops there with that item next to the fade. */
   const stop = (way: number) => {
+    if (row.matches('[data-row]')) {
+      // The large pictures have no fade beside them. The row stops at the start of one, where a swipe stops too.
+      const side = parseFloat(getComputedStyle(row).paddingLeft);
+      const starts = edges().map(([left]) => Math.min(left - side, end()));
+      return way > 0 ? (starts.find((start) => start > row.scrollLeft + 4) ?? end()) : (starts.findLast((start) => start < row.scrollLeft - 4) ?? 0);
+    }
     const [from, to] = [row.scrollLeft, row.scrollLeft + row.clientWidth];
     const next =
       way > 0
@@ -36,10 +42,14 @@ export function overflow(row: HTMLElement) {
     mark();
     const offset = shift + row.scrollLeft - before;
     if (reducedMotion.matches || !offset) return;
-    items.forEach((item) => {
+    // Otherwise the row would snap to where the items are on their way.
+    row.style.scrollSnapType = 'none';
+    const glides = items.map((item) => {
       item.getAnimations().forEach((animation) => animation.cancel());
-      item.animate({ transform: [`translateX(${offset}px)`, 'none'] }, { duration: 460, easing: 'cubic-bezier(0.3, 0.7, 0.1, 1)' });
+      return item.animate({ transform: [`translateX(${offset}px)`, 'none'] }, { duration: 460, easing: 'cubic-bezier(0.3, 0.7, 0.1, 1)' });
     });
+    // The next press cancels these, and then that one takes care of it.
+    glides[0].onfinish = () => (row.style.scrollSnapType = '');
   };
 
   row.addEventListener('scroll', mark, { passive: true });
