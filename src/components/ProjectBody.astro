@@ -81,7 +81,7 @@ const fits = [
       </li>
       {links.map((link, i) => ({ ...link, icon: linkIcon(link), primary: i === 0 })).map(({ label, href, icon, primary }) => (
         <li>
-          <a class:list={['button', { primary }]} href={href}>
+          <a class:list={['button', { primary }]} href={href} target="_blank">
             <Icon name={icon} id={project.id} />
             {label}
           </a>

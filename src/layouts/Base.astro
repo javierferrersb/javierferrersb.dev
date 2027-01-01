@@ -112,7 +112,7 @@ const nav = [
           <a href={href} aria-current={id && id === current ? 'true' : undefined}>{label}</a>
         ))}
         {profile.links.map(({ label, href, icon }) => (
-          <a class="icon" href={href} rel="me" aria-label={label} title={label}>
+          <a class="icon" href={href} target="_blank" rel="me" aria-label={label} title={label}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d={icon} /></svg>
           </a>
         ))}
@@ -125,7 +125,7 @@ const nav = [
       <ul>
         {/* `scripts/email.ts` adds the address. */}
         <li class="email" id="email"><a class="link" href="#email">Email</a></li>
-        {profile.links.map((link) => <li><a class="link" href={link.href} rel="me">{link.label}</a></li>)}
+        {profile.links.map((link) => <li><a class="link" href={link.href} target="_blank" rel="me">{link.label}</a></li>)}
       </ul>
     </footer>
     <script>
