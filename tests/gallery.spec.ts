@@ -442,3 +442,82 @@ for (const flick of [false, true])
     const back = places.slice(places.lastIndexOf(furthest));
     back.slice(1).forEach((place, i) => expect(place).toBeLessThanOrEqual(back[i] + 0.1));
   });
+
+for (const slug of ['dotworkout', 'season-colors'])
+  test(`the video of ${slug} fills its frame, without empty bands`, async ({ page }) => {
+    await openGallery(page, slug);
+    const film = page.locator('.gallery .film');
+    await expect(film).toBeVisible();
+    const [box, shape] = await film.evaluate((el) => {
+      const video = el.querySelector('video')!;
+      return [(el as HTMLElement).offsetWidth / (el as HTMLElement).offsetHeight, video.width / video.height];
+    });
+    expect(Math.abs(box / shape - 1)).toBeLessThan(0.01);
+  });
+
+const films = (page: Page) =>
+  page.evaluate(() => {
+    const [loop, film] = ['.tray .show video', '.gallery .film video'].map((name) => document.querySelector<HTMLVideoElement>(name)!);
+    return { loop: !loop.paused, film: !film.paused };
+  });
+
+test('the playground shows its pictures large, in a row that goes on at the side', async ({ page, isMobile }) => {
+  await openProject(page, 'season-colors');
+  const row = tray(page).locator('.show-row');
+  const pictures = row.locator('.thumb');
+  await expect(pictures).toHaveCount(4);
+  await expect(row.locator('img').first()).toBeVisible();
+  const [first, second] = [(await pictures.nth(0).boundingBox())!, (await pictures.nth(1).boundingBox())!];
+  const box = (await row.boundingBox())!;
+  expect(first.height).toBeGreaterThanOrEqual(200);
+  // The row cuts off what is outside it, so a picture that gets 5% larger and 3 pixels higher needs this space.
+  const zoom = first.height * 0.025 + 3;
+  for (const space of [first.y - box.y, box.y + box.height - first.y - first.height, first.x - box.x]) expect(space).toBeGreaterThanOrEqual(zoom);
+  // The whole first picture, and a part of the next one.
+  expect(first.x).toBeGreaterThanOrEqual(box.x);
+  expect(first.x + first.width).toBeLessThan(box.x + box.width);
+  expect(second.x).toBeLessThan(box.x + box.width - 40);
+  // Only the row goes sideways, and not the text around it.
+  expect(await tray(page).locator('[data-content]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  const next = row.locator('[data-scroll="1"]');
+  if (isMobile) return expect(next).toBeHidden();
+  await next.click();
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  await expect(row.locator('[data-scroll="-1"]')).toBeVisible();
+});
+
+test('the film of the playground plays by itself, goes on in the gallery, and then in the row again', async ({ page }) => {
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(() => films(page)).toEqual({ loop: true, film: false });
+  await expect(first.locator('svg')).toBeHidden();
+  await first.click();
+  await expect.poll(() => films(page)).toEqual({ loop: false, film: true });
+  await page.keyboard.press('Escape');
+  await expect(gallery(page)).toHaveCount(0);
+  await expect.poll(() => films(page)).toEqual({ loop: true, film: false });
+  await expect(first).toBeVisible();
+});
+
+test('the film of the playground waits for a press if someone does not want motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  expect((await films(page)).loop).toBe(false);
+  await expect(first.locator('svg')).toBeVisible();
+});
+
+test('a picture of the playground goes back to its place in the row, also after a change in the gallery', async ({ page }) => {
+  await openGallery(page, 'season-colors');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '3');
+  await page.keyboard.press('Escape');
+  await expect(gallery(page)).toHaveCount(0);
+  // The row shows the picture that was open last.
+  await expect(tray(page).locator('.show .thumb').nth(3)).toBeInViewport({ ratio: 0.9 });
+  for (const picture of await tray(page).locator('.show .thumb').all()) await expect(picture).toHaveCSS('visibility', 'visible');
+});

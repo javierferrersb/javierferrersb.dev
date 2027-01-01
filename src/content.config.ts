@@ -17,19 +17,19 @@ const projects = defineCollection({
     context: z.string().optional(),
     /** Shown after the place when it was made in a group. */
     label: z.string().optional(),
-    group: z.enum(['personal', 'university']),
+    group: z.enum(['personal', 'playground', 'university']),
     order: z.number(),
     /** The name of its dot picture in src/scripts/pictures. */
     figure: z.string(),
-    built: z.array(z.string()),
-    /** The technical part, in short pieces. Facts from the code or the paper of the project. */
-    details: z.array(z.object({ name: z.string(), text: z.string() })).min(3),
+    built: z.array(z.string()).default([]),
+    /** The technical part, in short pieces. Facts from the code or the paper of the project. The playground has none. */
+    details: z.array(z.object({ name: z.string(), text: z.string() })).default([]),
     links: z.array(z.object({ label: z.string(), href: z.url() })).default([]),
     /** Screenshots, with an optional version for dark mode. */
     shots: z.array(z.object({ src: image(), dark: image().optional(), alt: z.string() })).default([]),
     /** An upright phone recording in public/projects. */
     video: z.object({ src: z.string(), poster: image(), alt: z.string() }).optional(),
-  }),
+  }).refine(({ group, built, details }) => group === 'playground' || (built.length > 0 && details.length >= 3), 'Only a project of the playground can do without its technical details.'),
 });
 
 export const collections = { projects };

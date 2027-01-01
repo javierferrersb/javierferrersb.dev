@@ -77,7 +77,7 @@
     border-left: 1px solid var(--line);
   }
   /* A tile grows into the place of a missing one. */
-  .tray .project:not(:has(.reel)) .prose,
+  .tray .project:not(:has(.reel, .show)) .prose,
   .tray .project:not(:has(.actions)) header {
     grid-row: 1 / 3;
   }

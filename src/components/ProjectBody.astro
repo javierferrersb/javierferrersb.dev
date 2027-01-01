@@ -13,6 +13,9 @@ const Subheading = Heading === 'h1' ? 'h2' : 'h3';
 const { title, summary, period, context, built, details, links, shots, video } = project.data;
 const { Content } = await render(project);
 
+/** The playground shows its pictures large, and its film plays there by itself. */
+const large = project.data.group === 'playground';
+
 const SIZES = '90vw';
 const picture = (src: ImageMetadata) => getImage({ src, widths: [480, 800, 1200, 1600, 2000], format: 'webp' });
 const thumb = (src: ImageMetadata) => getImage({ src, width: 260, format: 'webp' });
@@ -94,19 +97,50 @@ const fits = [
   )}
   <div class="prose">
     <Content />
-    <Subheading class="how">Technical details</Subheading>
-    <dl class="details">
-      {details.map(({ name, text }) => (
-        <div>
-          <dt>{name}</dt>
-          <dd>{text}</dd>
-        </div>
-      ))}
-    </dl>
-    <p class="built"><span>Built with</span> {built.join(', ')}</p>
+    {details.length > 0 && (
+      <>
+        <Subheading class="how">Technical details</Subheading>
+        <dl class="details">
+          {details.map(({ name, text }) => (
+            <div>
+              <dt>{name}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="built"><span>Built with</span> {built.join(', ')}</p>
+      </>
+    )}
   </div>
-  {thumbs.length > 0 && <style is:inline set:html={fits} />}
-  {thumbs.length > 0 && (
+  {large && (
+    <div class="show">
+      <div class="show-row" data-row>
+        <span class="actions-more" aria-hidden="true">
+          <button type="button" class="round" tabindex="-1" data-scroll="-1"><Icon name="previous" /></button>
+        </span>
+        {film && (
+          <button type="button" class="thumb" data-open="0" aria-haspopup="dialog" aria-label={`Play: ${film.alt}`} style={`--ratio: ${film.poster.attributes.width / film.poster.attributes.height}`}>
+            <img src={film.poster.src} alt="" width={film.poster.attributes.width} height={film.poster.attributes.height} />
+            <video src={film.src} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+            <Icon name="play" still />
+          </button>
+        )}
+        {pictures.map(({ alt, light, dark }, i) => (
+          <button type="button" class="thumb" data-open={i + (film ? 1 : 0)} aria-haspopup="dialog" aria-label={`Open: ${alt}`} style={`--ratio: ${light.attributes.width / light.attributes.height}`}>
+            <picture>
+              {dark && <source media="(prefers-color-scheme: dark)" srcset={dark.srcSet.attribute} sizes="640px" />}
+              <img src={light.src} srcset={light.srcSet.attribute} sizes="640px" alt="" width={light.attributes.width} height={light.attributes.height} />
+            </picture>
+          </button>
+        ))}
+        <span class="actions-more" aria-hidden="true">
+          <button type="button" class="round" tabindex="-1" data-scroll="1"><Icon name="next" /></button>
+        </span>
+      </div>
+    </div>
+  )}
+  {!large && thumbs.length > 0 && <style is:inline set:html={fits} />}
+  {!large && thumbs.length > 0 && (
     <div class="reel" data-reel={project.id}>
       {thumbs.map(({ alt, light, dark, film }, i) => (
         <button type="button" class="thumb" data-open={i} aria-haspopup="dialog" aria-label={`${film ? 'Play' : 'Open'}: ${alt}`}>

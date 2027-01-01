@@ -6,7 +6,7 @@ period: Feb 2025 – May 2025
 context: The University of Texas at Austin
 label: Group project
 group: university
-order: 9
+order: 10
 figure: bugs
 built: [Python, LM Studio, SonarQube, Docker, GPT-4o, DeepSeek, Gemma, Mistral, Llama]
 details:

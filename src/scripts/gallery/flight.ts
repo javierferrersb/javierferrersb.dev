@@ -59,7 +59,7 @@ export interface Place {
  * The frame for the item: a copy that can leave the slides, which cut off what is outside them.
  * It lies in a box as large as the slides, so that a finger can move the two in the same way.
  */
-function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement) {
+function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement, closing: boolean) {
   const box = item.getBoundingClientRect();
   const around = slides.getBoundingClientRect();
   const sky = document.createElement('div');
@@ -69,13 +69,14 @@ function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement) {
   flyer.className = 'flyer';
   flyer.style.cssText = `left:${box.left - around.left}px;top:${box.top - around.top}px;width:${box.width}px;height:${box.height}px;border-radius:${getComputedStyle(item).borderRadius}`;
   const video = item.querySelector('video');
+  const film = closing ? video : (preview.querySelector('video') ?? video);
   let picture: HTMLCanvasElement | HTMLImageElement | undefined = drawn.get(item);
-  if (video && video.currentTime > 0 && video.readyState > 1) {
+  if (film && film.currentTime > 0 && film.readyState > 1) {
     // The film goes back with the frame that it stopped at.
     picture = document.createElement('canvas');
-    picture.width = video.videoWidth;
-    picture.height = video.videoHeight;
-    picture.getContext('2d')!.drawImage(video, 0, 0);
+    picture.width = film.videoWidth;
+    picture.height = film.videoHeight;
+    picture.getContext('2d')!.drawImage(film, 0, 0);
   } else if (!picture) {
     // Not ready yet: the small picture shows until the large one is there.
     picture = new Image();
@@ -91,8 +92,11 @@ function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement) {
  * All the small previews go along a curve to the row below, and the large picture grows out of the chosen one.
  * On the way back, the row goes home and the large picture fades away.
  * Only transforms and opacity change, so the page does not paint again during the flight.
+ * In the playground the previews are large. They stay where they are, and only the picture itself goes out and home.
  */
-export function flight(gallery: HTMLElement, previews: HTMLElement[], index: number) {
+export function flight(gallery: HTMLElement, previews: HTMLElement[], index: number, closing = false) {
+  const big = previews[index].matches('.show .thumb');
+  if (big) previews[index].scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
   // First measure everything, then change it.
   const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
   const item = itemOf(slides.children[index]);
@@ -100,10 +104,10 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   const last = previews.findLastIndex((preview) => preview.offsetWidth);
   const from = previews.map((_, i) => previews[Math.min(i, last)].getBoundingClientRect());
   // On a phone the previews get narrower to fit. The row takes their shape, so that they land without a jump.
-  gallery.style.setProperty('--preview', String(from[0].width / from[0].height));
+  if (!big) gallery.style.setProperty('--preview', String(from[0].width / from[0].height));
   const thumbs = [...gallery.querySelectorAll<HTMLElement>('[data-thumb]')];
   const to = thumbs.map((thumb) => thumb.getBoundingClientRect());
-  const { sky, flyer, picture, box } = copyOf(item, previews[index], slides);
+  const { sky, flyer, picture, box } = copyOf(item, previews[index], slides, closing);
   const back = gallery.querySelector('.gallery-back')!;
   /** The number on the last preview flies with it. */
   const more = last < previews.length - 1 ? (previews[last].querySelector('.more')!.cloneNode(true) as HTMLElement) : undefined;
@@ -142,8 +146,10 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   };
 
   gallery.append(sky);
+  // A large preview shows its picture from the left corner, and a small one shows the middle.
+  if (big) picture.style.transformOrigin = '0 0';
   item.style.visibility = 'hidden';
-  previews.forEach((preview) => (preview.style.visibility = 'hidden'));
+  previews.forEach((preview, i) => (preview.style.visibility = big && i !== index ? '' : 'hidden'));
 
   const animations: Animation[] = [];
   const move = (element: Element, at: (p: number) => string, progress: (t: number) => number, duration: number, delay = 0) => {
@@ -166,6 +172,7 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
       animations.push(back.animate({ opacity: [0, 1] }, 180));
       buttons.forEach((button) => fade(button, [0, 1], 140, 160));
       thumbs.forEach((thumb, i) => {
+        if (big) return fade(thumb, [0, i === index ? 1 : 0.6], 180, 120);
         move(thumb, curve(i), small, OPEN, delayOf(i));
         if (i !== index || i > last) fade(thumb, [i > last ? 0 : 1, i === index ? 1 : 0.6], OPEN, delayOf(i));
       });
@@ -193,11 +200,23 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
       const reached = from ? `translate(${from.x - box.left}px, ${from.y - box.top}px) scale(${from.width / box.width})` : frame(large(now / OPEN));
       const shrink = (p: number) => `translateY(${fall * p}px) ${reached} translate(${box.width * 0.04 * p}px, ${box.height * 0.04 * p}px) scale(${1 - 0.08 * p})`;
       if (fall) sky.style.zIndex = '3';
-      move(flyer, shrink, (t) => t, CLOSE * 0.6);
-      fade(flyer, [1, 0], CLOSE * 0.6);
+      if (big && !fall) {
+        const p = large(now / OPEN);
+        const size = from && from.width / box.width;
+        const [x, y] = from ? [from.x - box.left, from.y - box.top] : [mix(left, 0, p), mix(top, 0, p)];
+        const [sx, sy] = [size ?? mix(w, 1, p), size ?? mix(h, 1, p)];
+        const scales = (q: number) => [mix(sx, w, q), mix(sy, h, q)];
+        const out = (t: number) => 1 - (1 - t) ** 3;
+        move(flyer, (q) => `translate(${mix(x, left, q)}px, ${mix(y, top, q)}px) scale(${scales(q)})`, out, CLOSE * 1.3);
+        move(picture, (q) => `scale(${scales(q).map((scale) => Math.max(...scales(q)) / scale)})`, out, CLOSE * 1.3);
+      } else {
+        move(flyer, shrink, (t) => t, CLOSE * 0.6);
+        fade(flyer, [1, 0], CLOSE * 0.6);
+      }
       fade(back, [Number(getComputedStyle(back).opacity), 0], CLOSE);
       buttons.forEach((button) => fade(button, [now > 300 ? 1 : 0, 0], 80));
       thumbs.forEach((thumb, i) => {
+        if (big) return fade(thumb, [Number(getComputedStyle(thumb).opacity), 0], CLOSE * 0.6);
         const start = point(i, small((now - delayOf(i)) / OPEN));
         const home = point(i, 0);
         // Fast from its first frame, and without a bounce.

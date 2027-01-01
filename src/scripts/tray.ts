@@ -2,6 +2,7 @@ import { overflow } from './overflow';
 import { Figure } from './figure';
 import { warm } from './gallery/flight';
 import { ticks } from './haptics';
+import { loops } from './loops';
 import { limit } from './math';
 import { hush, reducedMotion } from './motion';
 
@@ -44,8 +45,12 @@ export function tray(dialog: HTMLDialogElement, links: HTMLAnchorElement[]) {
     if (!opening && next === index) return;
     const { page, figure: name } = fill(next);
     index = next;
-    page.querySelectorAll<HTMLElement>('.actions').forEach(overflow);
-    setTimeout(() => page.isConnected && warm(page.querySelector('.project')!), SETTLE);
+    page.querySelectorAll<HTMLElement>('.actions, [data-row]').forEach(overflow);
+    setTimeout(() => {
+      if (!page.isConnected) return;
+      warm(page.querySelector('.project')!);
+      loops(page);
+    }, SETTLE);
 
     if (opening) {
       hush(SETTLE);

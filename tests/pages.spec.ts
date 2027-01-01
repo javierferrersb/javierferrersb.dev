@@ -3,6 +3,9 @@ import type { Locator } from '@playwright/test';
 import { work } from '../src/data/profile';
 import { expect, openProject, projectsOf, test, tray } from './page';
 
+/** They have a short page, without the technical part. */
+const PLAYGROUND = ['season-colors'];
+
 test('no page is wider than the screen, and each project has its own page', async ({ page }) => {
   const links = (await projectsOf(page)).map(({ path }) => path);
   expect(links.length).toBeGreaterThan(0);
@@ -50,8 +53,8 @@ test('each description fits on one line on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  const notes = page.locator('#projects .row-note:visible, #projects + .section .row-note:visible');
-  await expect(notes).toHaveCount(15);
+  const notes = page.locator('a[data-slug] .row-note:visible');
+  await expect(notes).toHaveCount(16);
   const long = await notes.evaluateAll((all) =>
     all.filter((note) => note.getBoundingClientRect().height > 1.9 * parseFloat(getComputedStyle(note).fontSize)).map((note) => note.textContent),
   );
@@ -208,7 +211,7 @@ test('a computer shows the full descriptions', async ({ page }) => {
 test('without a mouse, an arrow shows which rows open', async ({ page }) => {
   await page.goto('/');
   const touch = await page.evaluate(() => matchMedia('(hover: none)').matches);
-  await expect(page.locator('a.row .row-more:visible')).toHaveCount(touch ? 15 : 0);
+  await expect(page.locator('a.row .row-more:visible')).toHaveCount(touch ? 16 : 0);
   await expect(page.locator('.job .row-more')).toHaveCount(0);
 });
 
@@ -237,12 +240,12 @@ test('the page of each project tells the group, and ends its text with the techn
     const group = groups[slug as keyof typeof groups];
     if (group) await expect(line, slug).toHaveText(new RegExp(` · ${group}$`));
     else await expect(line, slug).not.toContainText('Group');
-    await expect(page.locator('.prose > :last-child'), slug).toHaveText(/^Built with \S/);
+    if (!PLAYGROUND.includes(slug)) await expect(page.locator('.prose > :last-child'), slug).toHaveText(/^Built with \S/);
   }
 });
 
 test('every project has technical details, each with a name and a text', async ({ page }) => {
-  const slugs = (await projectsOf(page)).map(({ slug }) => slug);
+  const slugs = (await projectsOf(page)).map(({ slug }) => slug).filter((slug) => !PLAYGROUND.includes(slug));
   for (const slug of slugs) {
     await page.goto(`/projects/${slug}/`);
     await expect(page.getByRole('heading', { name: 'Technical details', level: 2 }), slug).toBeVisible();
@@ -419,6 +422,23 @@ test('the home page tells search engines who it is about', async ({ page }) => {
     url: 'https://www.javierferrersb.dev/',
     sameAs: ['https://github.com/javierferrersb', 'https://www.linkedin.com/in/javierfsb'],
   });
+});
+
+test('the season colors are in the playground: a short page with their links, video and screenshots', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#projects + .section h2')).toHaveText('Playground');
+  const row = page.locator('#playground a.row').first();
+  await expect(row.locator('.row-title')).toHaveText('Material You season colors');
+  await row.click();
+  await expect(page).toHaveURL('/projects/season-colors/');
+  const project = page.locator('dialog.tray .project');
+  await expect(project.locator('.prose p')).toHaveCount(1);
+  await expect(project.getByRole('heading', { name: 'Technical details' })).toHaveCount(0);
+  const links = await project.locator('.actions a').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+  expect(links).toEqual(['https://season-colors.javierferrersb.dev/', 'https://github.com/javierferrersb/material-design-season-colors']);
+  await expect(project.locator('.gallery .slide')).toHaveCount(4);
+  const film = await project.locator('.gallery video').getAttribute('src');
+  expect((await page.request.head(film!)).headers()['content-type']).toBe('video/mp4');
 });
 
 test('the website is the second project, and links to its code but not to itself', async ({ page }) => {

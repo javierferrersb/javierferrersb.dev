@@ -40,7 +40,7 @@ export async function openProject(page: Page, slug?: string) {
 
 export async function openGallery(page: Page, slug: string) {
   await openProject(page, slug);
-  await page.locator('.reel-all').click();
+  await page.locator('.reel-all, .tray .show .thumb').first().click();
   await expect(gallery(page)).toBeVisible();
   await still(page);
 }

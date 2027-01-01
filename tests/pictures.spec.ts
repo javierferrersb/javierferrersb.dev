@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import capture from '../src/scripts/pictures/capture';
 import ranking from '../src/scripts/pictures/ranking';
 import route from '../src/scripts/pictures/route';
+import seasons from '../src/scripts/pictures/seasons';
 import type { Picture } from '../src/scripts/drawing/tools';
 import watch from '../src/scripts/pictures/watch';
 import website from '../src/scripts/pictures/website';
@@ -175,6 +176,7 @@ const inkOf = (picture: Picture, t: number) => {
 const RESTS: [string, Picture, number[]][] = [
   ['Cornershot', capture, [8.6, 9.4]],
   ['Roast My Run', route, [8.75, 9.5]],
+  ['the season colors', seasons, [8.6, 9.4]],
   ['Dot Workout', watch, [8.65, 9.4]],
   // At its end, this one shows the same page in another way: the small window, as large as the first one.
   ['this website', website, [7.9]],
@@ -217,6 +219,30 @@ test('the capture of Cornershot floats in the corner, opens large, and leaves', 
   // It goes back to the corner, and then only the photo in the window is left.
   expect(captured(7.88)).toEqual(corner);
   expect(photosAt(8.4)).toEqual([home]);
+});
+
+test('the handle of the season colors stops in each season, and the phones change with it', () => {
+  const at = (t: number) => {
+    let handle = 0;
+    const shades = new Set<number>();
+    let alpha = 1;
+    const calls: Record<string, (...args: number[]) => void> = {
+      fillRect: (x, _, width, height) => {
+        if (width === 1 && height === 5) handle = x;
+        // The large message in the chat, and the last keys of the calculator
+        if ((width === 9 && height === 4) || (x === 12 && height === 3 && width === 3)) shades.add(alpha);
+      },
+    };
+    seasons.draw(fakeCanvas({ calls, set: (name, value) => void (name === 'globalAlpha' && (alpha = value as number)) }), t, DOT);
+    // Everything with the color of the season has the same shade.
+    expect(shades.size).toBe(1);
+    return { handle, shade: [...shades][0] };
+  };
+  const stops = [0, 2.6, 4.5, 6.4].map(at);
+  for (let i = 1; i < 4; i++) expect(stops[i].handle).toBeGreaterThan(stops[i - 1].handle + 10);
+  expect(new Set(stops.map(({ shade }) => shade)).size).toBe(4);
+  // After December comes January.
+  expect(at(8.4)).toEqual(stops[0]);
 });
 
 /** Draws the picture of this website at one moment. Gives the browser windows in it, in dots, and if it writes a name. */
