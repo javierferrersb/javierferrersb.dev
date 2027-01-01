@@ -4,7 +4,7 @@ summary: The page you are on
 year: "2026"
 period: Dec 2026
 group: personal
-order: 1
+order: 2
 figure: website
 built: [Astro, TypeScript, CSS, WebGL 2, Playwright]
 links:

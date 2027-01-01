@@ -51,7 +51,7 @@ test('each description fits on one line on a small phone', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   const notes = page.locator('#projects .row-note:visible, #projects + .section .row-note:visible');
-  await expect(notes).toHaveCount(14);
+  await expect(notes).toHaveCount(15);
   const long = await notes.evaluateAll((all) =>
     all.filter((note) => note.getBoundingClientRect().height > 1.9 * parseFloat(getComputedStyle(note).fontSize)).map((note) => note.textContent),
   );
@@ -208,7 +208,7 @@ test('a computer shows the full descriptions', async ({ page }) => {
 test('without a mouse, an arrow shows which rows open', async ({ page }) => {
   await page.goto('/');
   const touch = await page.evaluate(() => matchMedia('(hover: none)').matches);
-  await expect(page.locator('a.row .row-more:visible')).toHaveCount(touch ? 14 : 0);
+  await expect(page.locator('a.row .row-more:visible')).toHaveCount(touch ? 15 : 0);
   await expect(page.locator('.job .row-more')).toHaveCount(0);
 });
 
@@ -421,17 +421,35 @@ test('the home page tells search engines who it is about', async ({ page }) => {
   });
 });
 
-test('the website is the first project, and links to its code but not to itself', async ({ page }) => {
+test('the website is the second project, and links to its code but not to itself', async ({ page }) => {
   await page.goto('/');
-  const first = page.locator('a.row').first();
-  await expect(first.locator('.row-title')).toHaveText('Personal website');
-  await expect(first.locator('.row-note')).toHaveText('The page you are on');
-  await first.click();
+  const second = page.locator('a.row').nth(1);
+  await expect(second.locator('.row-title')).toHaveText('Personal website');
+  await expect(second.locator('.row-note')).toHaveText('The page you are on');
+  await second.click();
   await expect(page).toHaveURL('/projects/website/');
   const project = page.locator('dialog.tray .project');
   await expect(project.getByRole('heading', { name: 'Personal website' })).toBeVisible();
   await expect(project.locator('a')).toHaveText(['Code']);
   await expect(project.getByRole('link', { name: 'Code' })).toHaveAttribute('href', 'https://github.com/javierferrersb/javierferrersb.dev');
+});
+
+test('Cornershot is the first project, with its links and its screenshots', async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('a.row').first();
+  await expect(row.locator('.row-title')).toHaveText('Cornershot');
+  await expect(row).toContainText('A fast screenshot tool for Windows');
+  await row.click();
+  const project = page.locator('dialog.tray .project');
+  await expect(project.getByRole('heading', { name: 'Cornershot' })).toBeVisible();
+  const links = await project.locator('.actions a').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+  expect(links).toEqual([
+    'https://apps.microsoft.com/detail/9nv6cb3b7097',
+    'https://github.com/javierferrersb/cornershot/releases/latest',
+    'https://github.com/javierferrersb/cornershot',
+  ]);
+  await expect(project.locator('.actions a').first()).toHaveText('Microsoft Store');
+  await expect(project.locator('.gallery .slide')).toHaveCount(4);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
