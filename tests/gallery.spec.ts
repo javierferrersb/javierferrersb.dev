@@ -521,3 +521,45 @@ test('a picture of the playground goes back to its place in the row, also after 
   await expect(tray(page).locator('.show .thumb').nth(3)).toBeInViewport({ ratio: 0.9 });
   for (const picture of await tray(page).locator('.show .thumb').all()) await expect(picture).toHaveCSS('visibility', 'visible');
 });
+
+for (const during of [false, true])
+  test(`a swipe down ${during ? 'during the opening ' : ''}sends the picture of the playground back to its place`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chrome can move a finger');
+    await openProject(page, 'season-colors');
+    await page.evaluate((during) => {
+      const button = document.querySelector<HTMLElement>('.tray .show .thumb')!;
+      button.click();
+      const gallery = document.querySelector<HTMLElement>('dialog.gallery[open]')!;
+      if (during)
+        gallery.getAnimations({ subtree: true }).forEach((animation) => {
+          animation.pause();
+          animation.currentTime = 150;
+        });
+      // At the start of the way home, it looks at the first and the last place of the picture.
+      new MutationObserver(() => {
+        if (gallery.dataset.flying !== 'home') return;
+        const flyer = gallery.querySelector('.flyer')!;
+        const all = gallery.querySelector('.sky')!.getAnimations({ subtree: true });
+        const at = (end: boolean) => {
+          all.forEach((animation) => (animation.currentTime = end ? Number(animation.effect!.getComputedTiming().endTime) : 0));
+          const { x, y, width, height } = flyer.getBoundingClientRect();
+          return { place: [x, y, width, height], opacity: getComputedStyle(flyer).opacity };
+        };
+        const last = at(true);
+        const { x, y, width, height } = button.getBoundingClientRect();
+        Object.assign(window, { seen: { last, first: at(false), home: [x, y, width, height] } });
+      }).observe(gallery, { attributes: true, attributeFilter: ['data-flying'] });
+    }, during);
+    if (!during) await still(page);
+    const box = (await gallery(page).locator('.film').boundingBox())!;
+    await drag(page, await middle(gallery(page).locator('.slides')), { y: 150 });
+    await expect(gallery(page)).toHaveCount(0);
+    type Look = { place: number[]; opacity: string };
+    const { first, last, home } = await page.evaluate(() => (window as unknown as { seen: { first: Look; last: Look; home: number[] } }).seen);
+    // It starts where the finger left it, and it does not fade on its way.
+    if (!during) expect(first.place[1]).toBeGreaterThan(box.y + 80);
+    expect(last.opacity).toBe('1');
+    last.place.forEach((value, i) => expect(Math.abs(value - home[i])).toBeLessThan(1));
+    await expect(page.locator('.flyer')).toHaveCount(0);
+    await expect(tray(page).locator('.show .thumb').first()).toBeVisible();
+  });

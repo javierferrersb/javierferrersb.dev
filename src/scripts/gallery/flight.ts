@@ -92,7 +92,7 @@ function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement, cl
  * All the small previews go along a curve to the row below, and the large picture grows out of the chosen one.
  * On the way back, the row goes home and the large picture fades away.
  * Only transforms and opacity change, so the page does not paint again during the flight.
- * In the playground the previews are large. They stay where they are, and only the picture itself goes out and home.
+ * In the playground the previews are large. They stay where they are, and only the picture itself goes out and home, also after a swipe down.
  */
 export function flight(gallery: HTMLElement, previews: HTMLElement[], index: number, closing = false) {
   const big = previews[index].matches('.show .thumb');
@@ -200,14 +200,18 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
       const reached = from ? `translate(${from.x - box.left}px, ${from.y - box.top}px) scale(${from.width / box.width})` : frame(large(now / OPEN));
       const shrink = (p: number) => `translateY(${fall * p}px) ${reached} translate(${box.width * 0.04 * p}px, ${box.height * 0.04 * p}px) scale(${1 - 0.08 * p})`;
       if (fall) sky.style.zIndex = '3';
-      if (big && !fall) {
+      if (big) {
         const p = large(now / OPEN);
         const size = from && from.width / box.width;
         const [x, y] = from ? [from.x - box.left, from.y - box.top] : [mix(left, 0, p), mix(top, 0, p)];
         const [sx, sy] = [size ?? mix(w, 1, p), size ?? mix(h, 1, p)];
         const scales = (q: number) => [mix(sx, w, q), mix(sy, h, q)];
         const out = (t: number) => 1 - (1 - t) ** 3;
-        move(flyer, (q) => `translate(${mix(x, left, q)}px, ${mix(y, top, q)}px) scale(${scales(q)})`, out, CLOSE * 1.3);
+        // After a swipe, it still goes down a little before it turns.
+        move(flyer, (q) => `translate(${mix(x, left, q)}px, ${mix(y, top, q) + fall * q * (1 - q)}px) scale(${scales(q)})`, out, CLOSE * 1.3);
+        // A finger that came during the opening moved the box too, so the box goes back at the same time.
+        const { a: scale, f: down } = new DOMMatrix(getComputedStyle(sky).transform);
+        move(sky, (q) => `translateY(${mix(down, 0, q)}px) scale(${mix(scale, 1, q)})`, out, CLOSE * 1.3);
         move(picture, (q) => `scale(${scales(q).map((scale) => Math.max(...scales(q)) / scale)})`, out, CLOSE * 1.3);
       } else {
         move(flyer, shrink, (t) => t, CLOSE * 0.6);
