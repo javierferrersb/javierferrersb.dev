@@ -1,4 +1,4 @@
-import { mix } from './math';
+import { blend, chosen, colorsOf, onColors } from './page-colors';
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 /** Also a phone on its side. */
@@ -18,17 +18,18 @@ let quietUntil = 0;
 export const hush = (length: number) => (quietUntil = performance.now() + length);
 export const quiet = (now: number) => now < quietUntil;
 
-type RGB = [number, number, number];
-
 export const isDark = () => darkScheme.matches;
 
-export const palette = () =>
-  isDark()
-    ? { low: [30, 44, 92] as RGB, high: [126, 166, 255] as RGB, grid: 'rgb(33 37 46)' }
-    : { low: [196, 201, 212] as RGB, high: [31, 92, 255] as RGB, grid: 'rgb(231 234 240)' };
+/** The colours of the dots now. */
+export const palette = () => {
+  const flag = chosen();
+  const shades = colorsOf(flag)[isDark() ? 'dark' : 'light'];
+  const grid = isDark() ? 'rgb(33 37 46)' : 'rgb(231 234 240)';
+  return { ...shades, grid: flag ? blend(isDark() ? [24, 27, 34] : [240, 242, 246], shades.high, isDark() ? 0.1 : 0.12) : grid };
+};
 
-export const onSchemeChange = (run: () => void) => darkScheme.addEventListener('change', run);
-
-/** A colour between two others. */
-export const blend = (a: RGB, b: RGB, t: number) =>
-  `rgb(${a.map((from, i) => Math.round(mix(from, b[i], t))).join(' ')})`;
+/** After a change of the colours or of the dark mode. */
+export const onSchemeChange = (run: () => void) => {
+  darkScheme.addEventListener('change', run);
+  onColors(run);
+};

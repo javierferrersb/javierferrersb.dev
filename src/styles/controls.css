@@ -152,8 +152,47 @@
   color: var(--muted);
 }
 .flags {
-  width: 160px;
+  display: flex;
+  margin-inline: -4px;
+}
+/* A small flag, and enough space around it for a finger. */
+.flags button {
+  position: relative;
+  padding: 11px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.flags svg {
+  display: block;
+  width: 34px;
   height: 22px;
+  transition: scale 200ms var(--glide);
+}
+.flags button:active svg {
+  scale: 0.92;
+}
+@media (hover: hover) {
+  .flags button:hover:not(:active) svg {
+    scale: 1.08;
+  }
+}
+/* One dot below the flag that gives the page its colours. */
+.flags button::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  scale: 0;
+  transition: scale 200ms var(--glide);
+}
+.flags button[aria-pressed='true']::after {
+  scale: 1;
 }
 .flags .red {
   fill: light-dark(#c8102e, #e0353f);
@@ -207,6 +246,13 @@
   border-radius: 14px;
 }
 
+/* Text links have no other sign of a press on a phone. */
+.link:active {
+  text-decoration-color: currentColor;
+}
+.top nav a:active {
+  color: var(--ink);
+}
 @media (hover: hover) {
   .link:hover {
     text-decoration-color: currentColor;

@@ -38,9 +38,9 @@ test('an unknown address shows the 404 picture and a way home', async ({ page })
 
 test('the end of the page shows the four small flags', async ({ page }) => {
   await page.goto('/');
-  const flags = page.getByRole('img', { name: 'The flags of Valencia' });
+  const flags = page.getByRole('group', { name: 'Colors of the page' });
   await expect(flags).toBeVisible();
-  await expect(flags.locator('[data-flag]')).toHaveCount(4);
+  await expect(flags.getByRole('button')).toHaveCount(4);
   await expect(flags.locator('[data-flag="madrid"] .white')).toHaveCount(7);
   await expect(flags.locator('[data-flag="europe"] .yellow')).toHaveCount(12);
   await expect(flags.locator('[data-flag="madrid"] .red')).toHaveCSS('fill', 'rgb(200, 16, 46)');
@@ -421,7 +421,7 @@ test('the home page tells search engines who it is about', async ({ page }) => {
   });
 });
 
-test('the website is the first project, and its only link is its code', async ({ page }) => {
+test('the website is the first project, and links to its code but not to itself', async ({ page }) => {
   await page.goto('/');
   const first = page.locator('a.row').first();
   await expect(first.locator('.row-title')).toHaveText('Personal website');
@@ -430,7 +430,7 @@ test('the website is the first project, and its only link is its code', async ({
   await expect(page).toHaveURL('/projects/website/');
   const project = page.locator('dialog.tray .project');
   await expect(project.getByRole('heading', { name: 'Personal website' })).toBeVisible();
-  await expect(project.locator('a')).toHaveCount(1);
+  await expect(project.locator('a')).toHaveText(['Code']);
   await expect(project.getByRole('link', { name: 'Code' })).toHaveAttribute('href', 'https://github.com/javierferrersb/javierferrersb.dev');
 });
 
@@ -446,3 +446,27 @@ test('Cornershot is the second project, with its links and its screenshots', asy
   expect(links).toEqual(['https://github.com/javierferrersb/cornershot/releases/latest', 'https://github.com/javierferrersb/cornershot']);
   await expect(project.locator('.gallery .slide')).toHaveCount(4);
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the website has three sharp screenshots of its ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/projects/website/');
+    await page.locator('.reel .thumb').first().click();
+    const pictures = page.locator('.gallery .slide img');
+    await expect(pictures).toHaveCount(3);
+    for (const picture of await pictures.all()) {
+      // The screenshots have two pixels for each point of a computer with a width of 1440.
+      await expect(picture).toHaveAttribute('width', '2880');
+      await picture.scrollIntoViewIfNeeded();
+      await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      const brightness = await picture.evaluate((img: HTMLImageElement) => {
+        const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
+        pen.drawImage(img, 0, 0, 1, 1);
+        const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data;
+        return (red + green + blue) / 3;
+      });
+      if (colorScheme === 'light') expect(brightness).toBeGreaterThan(128);
+      else expect(brightness).toBeLessThan(100);
+    }
+  });
+}

@@ -1,5 +1,6 @@
 import { TAU, smooth } from '../math';
-import { blend, palette } from '../motion';
+import { palette } from '../motion';
+import { blend, mixed } from '../page-colors';
 import type { Grid, Painter } from '.';
 
 const SHADES = 10;
@@ -40,8 +41,11 @@ export function canvas2d(canvas: HTMLCanvasElement): Painter | undefined {
       ctx.setTransform(grid.scale, 0, 0, grid.scale, 0, 0);
     },
     color() {
-      const { low, high } = palette();
-      shades = Array.from({ length: SHADES }, (_, i) => blend(low, high, i / (SHADES - 1)));
+      const { low, high, glint } = palette();
+      shades = Array.from({ length: SHADES }, (_, i) => {
+        const light = i / (SHADES - 1);
+        return blend(mixed(low, high, light), glint, smooth(0.66, 0.86, light));
+      });
     },
     draw(time, front) {
       const { dots, cell, width, height } = grid;

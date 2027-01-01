@@ -1,0 +1,105 @@
+/*
+ * The colours of a flag. `Base.astro` writes `--accent` for each flag, and everything else gets a little of it.
+ */
+:root[data-colors] {
+  --bg: light-dark(color-mix(in srgb, var(--accent) 4%, #fff), color-mix(in srgb, var(--accent) 5%, #0c0d10));
+  --raised: light-dark(#ffffff, color-mix(in srgb, var(--accent) 6%, #15171c));
+  --muted: light-dark(color-mix(in srgb, var(--accent) 14%, #5a5f69), color-mix(in srgb, var(--accent) 14%, #9aa1ad));
+  --line: light-dark(color-mix(in srgb, var(--accent) 16%, #eceef1), color-mix(in srgb, var(--accent) 14%, #24272e));
+  --hover: light-dark(color-mix(in srgb, var(--accent) 9%, #fafafb), color-mix(in srgb, var(--accent) 9%, #181b21));
+  --shaded: light-dark(
+    color-mix(in srgb, rgb(20 24 36) 28%, var(--bg)),
+    color-mix(in srgb, #000 60%, var(--bg))
+  );
+}
+
+/* The wave from one set of colours to the next. `flag-buttons.ts` moves it. */
+.wave {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  view-transition-name: wave;
+}
+/* It is on the screen, or the browser leaves it out. `flag-buttons.ts` says why it is there. The bars of a phone can take the colour of what is near them. */
+.rehearsal {
+  position: fixed;
+  right: 10%;
+  bottom: 20%;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rehearsal > * {
+  display: block;
+  width: 180px;
+  height: 180px;
+}
+.rehearsal > div {
+  position: relative;
+  overflow: clip;
+  border-radius: 50%;
+  will-change: transform;
+}
+.rehearsal :is(i, b) {
+  /* Not fully clear, or the browser draws nothing. */
+  background: rgb(128 128 128 / 0.5%);
+  will-change: transform, filter, opacity;
+}
+.rehearsal i {
+  position: absolute;
+  min-width: 140px;
+  min-height: 120px;
+}
+/* The page moves as one picture, without its parts that move on their own between two pages. */
+:root[data-waving] :is(.top, .name span, .hero h1) {
+  view-transition-name: none;
+}
+/* This link waits above the page, and would show when the whole page gets small. */
+:root[data-waving] .skip {
+  visibility: hidden;
+}
+:root[data-waving]::view-transition {
+  /* The old page gets smaller, and this is around it. */
+  background: var(--before);
+  /* `flag-buttons.ts` passes a press on to the page. */
+  pointer-events: none;
+}
+:root[data-waving]::view-transition-group(*),
+:root[data-waving]::view-transition-image-pair(*),
+:root[data-waving]::view-transition-old(*),
+:root[data-waving]::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* The body is the whole page, and the root only what the screen shows. So the old page comes from the body. */
+:root[data-waving='old'] body {
+  view-transition-name: page;
+}
+/* The bars of Safari have this colour. The page has its own background above it. */
+:root[data-waving] body {
+  background: var(--before);
+}
+/* Its picture has no background, so its edges do not show. */
+:root[data-waving='old'] {
+  background: var(--before);
+}
+:root[data-waving='old'] body,
+:root[data-waving='old'] body::before {
+  background: none;
+}
+:root[data-waving]::view-transition-old(root) {
+  display: none;
+}
+:root[data-waving]::view-transition-group(root) {
+  z-index: 1;
+  overflow: clip;
+  border-radius: 50%;
+}
+:root[data-waving]::view-transition-group(wave) {
+  z-index: 2;
+}
