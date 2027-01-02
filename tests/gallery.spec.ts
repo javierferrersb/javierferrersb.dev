@@ -731,3 +731,70 @@ for (const slug of ['dotworkout', 'season-colors'])
     await page.waitForTimeout(500);
     expect(await video.evaluate((el: HTMLVideoElement) => el.paused && el.duration - el.currentTime < 0.3)).toBe(true);
   });
+
+test('the picture is as sharp on its way as at the end: one pixel for each pixel of the screen', async ({ page }) => {
+  await openProject(page, 'quizify');
+  const preview = tray(page).locator('.reel .thumb').nth(1);
+  await preview.scrollIntoViewIfNeeded();
+  // The pictures get ready when a mouse or a finger comes.
+  await preview.dispatchEvent('pointerover');
+  const source = tray(page).locator('.gallery .slide img').nth(1);
+  await expect.poll(() => source.evaluate((img: HTMLImageElement) => img.decoding)).toBe('sync');
+  await page.waitForTimeout(150);
+  const [size, edges] = await preview.evaluate((el: HTMLElement) => {
+    el.click();
+    const flyer = document.querySelector<HTMLElement>('.flyer')!;
+    const canvas = flyer.querySelector('canvas')!;
+    flyer.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
+    const { x, y, width, height } = flyer.getBoundingClientRect();
+    return [
+      [canvas.width - width * devicePixelRatio, canvas.height - height * devicePixelRatio],
+      [x, y].map((value) => value * devicePixelRatio - Math.round(value * devicePixelRatio)),
+    ];
+  });
+  for (const off of [...size, ...edges]) expect(Math.abs(off)).toBeLessThan(0.05);
+});
+
+test('the previews fly down with the pressed one selected', async ({ page }) => {
+  await openProject(page, 'quizify');
+  const preview = tray(page).locator('.reel .thumb').nth(1);
+  await preview.scrollIntoViewIfNeeded();
+  const seen = await preview.evaluate((el: HTMLElement) => {
+    el.click();
+    const box = document.querySelector<HTMLDialogElement>('.gallery[open]')!;
+    const thumbs = [...box.querySelectorAll<HTMLElement>('[data-thumb]')];
+    return {
+      flying: box.dataset.flying,
+      current: thumbs.map((thumb) => thumb.hasAttribute('aria-current')),
+      borders: thumbs.map((thumb) => getComputedStyle(thumb).boxShadow.includes('0px 0px 0px 2px')),
+    };
+  });
+  expect(seen.flying).toBe('');
+  expect(seen.current.indexOf(true)).toBe(1);
+  expect(seen.borders).toEqual(seen.current);
+  expect(seen.borders.filter(Boolean)).toHaveLength(1);
+});
+
+for (const slug of ['quizify', 'season-colors'])
+  test(`the large picture of ${slug} has its border on the way, and goes over the small previews`, async ({ page }) => {
+    await openProject(page, slug);
+    const preview = tray(page).locator(':is(.reel, .show) .thumb').nth(1);
+    await preview.scrollIntoViewIfNeeded();
+    const seen = await preview.evaluate((el: HTMLElement) => {
+      el.click();
+      const box = document.querySelector<HTMLDialogElement>('.gallery[open]')!;
+      const order = (part: string) => Number(getComputedStyle(box.querySelector(part)!).zIndex);
+      const shadow = (part: Element) => getComputedStyle(part).boxShadow;
+      return {
+        own: shadow(box.querySelector('.flyer')!),
+        last: shadow(box.querySelectorAll('.slide')[1].querySelector('.film, img')!),
+        over: order('.sky') > order('.thumbs'),
+        // The same number, and the previews come later in the page, so they are in front.
+        arrows: order('.gallery-step') === order('.thumbs'),
+      };
+    });
+    expect(seen.own).toContain('0px 0px 0px 1px');
+    expect(seen.own).toBe(seen.last);
+    expect(seen.over).toBe(true);
+    expect(seen.arrows).toBe(true);
+  });
