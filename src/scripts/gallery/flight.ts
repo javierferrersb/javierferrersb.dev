@@ -96,6 +96,9 @@ function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement, cl
  */
 export function flight(gallery: HTMLElement, previews: HTMLElement[], index: number, closing = false) {
   const big = previews[index].matches('.show .thumb');
+  /** This preview does not crop its picture. */
+  const whole = previews[index].matches('.whole');
+  const fit = whole ? Math.min : Math.max;
   if (big) previews[index].scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
   // First measure everything, then change it.
   const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
@@ -122,7 +125,7 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   // A preview shows only a part of its picture. This keeps the picture in proportion while the frame around it opens.
   const inside = (p: number) => {
     const [x, y] = [mix(w, 1, p), mix(h, 1, p)];
-    return `scale(${Math.max(x, y) / x}, ${Math.max(x, y) / y})`;
+    return `scale(${fit(x, y) / x}, ${fit(x, y) / y})`;
   };
   // Down first and then to the side: a quarter of a turn.
   const point = (i: number, p: number) => {
@@ -146,8 +149,9 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   };
 
   gallery.append(sky);
-  // A large preview shows its picture from the left corner, and a small one shows the middle.
-  if (big) picture.style.transformOrigin = '0 0';
+  // A large preview shows its picture from the left corner, and a small one from the middle of its top. A whole one is in the middle.
+  if (big) picture.style.transformOrigin = whole ? '50% 50%' : '0 0';
+  flyer.classList.toggle('whole', whole);
   item.style.visibility = 'hidden';
   previews.forEach((preview, i) => (preview.style.visibility = big && i !== index ? '' : 'hidden'));
 
@@ -187,7 +191,7 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
     give(): Place {
       const p = large(Number(started?.currentTime ?? OPEN) / OPEN);
       const [x, y] = [mix(w, 1, p), mix(h, 1, p)];
-      const width = box.width * Math.max(x, y);
+      const width = box.width * fit(x, y);
       given = true;
       leave();
       item.style.visibility = '';
@@ -205,14 +209,14 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
         const size = from && from.width / box.width;
         const [x, y] = from ? [from.x - box.left, from.y - box.top] : [mix(left, 0, p), mix(top, 0, p)];
         const [sx, sy] = [size ?? mix(w, 1, p), size ?? mix(h, 1, p)];
-        const scales = (q: number) => [mix(sx, w, q), mix(sy, h, q)];
+        const scales = (q: number): [number, number] => [mix(sx, w, q), mix(sy, h, q)];
         const out = (t: number) => 1 - (1 - t) ** 3;
         // After a swipe, it still goes down a little before it turns.
         move(flyer, (q) => `translate(${mix(x, left, q)}px, ${mix(y, top, q) + fall * q * (1 - q)}px) scale(${scales(q)})`, out, CLOSE * 1.3);
         // A finger that came during the opening moved the box too, so the box goes back at the same time.
         const { a: scale, f: down } = new DOMMatrix(getComputedStyle(sky).transform);
         move(sky, (q) => `translateY(${mix(down, 0, q)}px) scale(${mix(scale, 1, q)})`, out, CLOSE * 1.3);
-        move(picture, (q) => `scale(${scales(q).map((scale) => Math.max(...scales(q)) / scale)})`, out, CLOSE * 1.3);
+        move(picture, (q) => `scale(${scales(q).map((scale) => fit(...scales(q)) / scale)})`, out, CLOSE * 1.3);
       } else {
         move(flyer, shrink, (t) => t, CLOSE * 0.6);
         fade(flyer, [1, 0], CLOSE * 0.6);

@@ -487,6 +487,26 @@ test('the playground shows its pictures large, in a row that goes on at the side
   await expect(row.locator('[data-scroll="-1"]')).toBeVisible();
 });
 
+test('the time of the film in the gallery does not move before the film plays', async ({ page }) => {
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  // The small one is not at its start, so there is a place to go on from.
+  await expect.poll(() => first.locator('video').evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0.5);
+  const film = page.locator('.gallery .film video');
+  await film.first().evaluate((el: HTMLVideoElement) => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    for (const name of ['seeking', 'playing']) el.addEventListener(name, () => seen.push(name));
+  });
+  await first.click();
+  const time = () => gallery(page).locator('.film video').evaluate((el: HTMLVideoElement) => el.currentTime);
+  await expect.poll(time).toBeGreaterThan(0.3);
+  const before = await time();
+  await expect.poll(time).toBeGreaterThan(before + 0.5);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen[0])).toBe('playing');
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).not.toContain('seeking');
+});
+
 test('the film of the playground plays by itself, goes on in the gallery, and then in the row again', async ({ page }) => {
   await openProject(page, 'season-colors');
   const first = tray(page).locator('.show .thumb').first();
@@ -607,3 +627,107 @@ test('the arrows of the playground stop at each picture, and the zoom under the 
   }
   expect((await stops(page))[0]).toBe(0);
 });
+
+test('the whole picture of the playground opens from its place and closes to it, without a jump or a stretch', async ({ page }) => {
+  await openProject(page, 'rethinking-spains-government-website');
+  const button = tray(page).locator('.show .whole');
+  await button.scrollIntoViewIfNeeded();
+  await expect.poll(() => button.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  /** Presses something, and finds the flying picture at the start or at the end of its way. */
+  const fly = (press: string, end: boolean) =>
+    page.evaluate(
+      ({ press, end }) => {
+        document.querySelector<HTMLElement>(press)!.click();
+        const sky = document.querySelector('.sky')!;
+        const all = sky.getAnimations({ subtree: true });
+        all.forEach((animation) => {
+          animation.pause();
+          animation.currentTime = end ? Number(animation.effect!.getComputedTiming().endTime) : 0;
+        });
+        const { x, y, width, height } = sky.querySelector('.flyer > *')!.getBoundingClientRect();
+        all.forEach((animation) => animation.play());
+        return [x, y, width, height];
+      },
+      { press, end },
+    );
+  // What the preview shows: all of the picture, in the middle of the frame.
+  const home = await button.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const img = el.querySelector('img')!;
+    const shape = Number(img.getAttribute('width')) / Number(img.getAttribute('height'));
+    const [w, h] = [Math.min(width, height * shape), Math.min(height, width / shape)];
+    return [x + (width - w) / 2, y + (height - h) / 2, w, h];
+  });
+  const first = await fly('.tray .show .whole', false);
+  first.forEach((value, i) => expect(Math.abs(value - home[i])).toBeLessThan(2));
+  await still(page);
+  const last = await fly('.gallery[open] [data-gallery-close]', true);
+  last.forEach((value, i) => expect(Math.abs(value - home[i])).toBeLessThan(2));
+  await expect(gallery(page)).toHaveCount(0);
+});
+
+for (const slug of ['season-colors', 'fluenttasks'])
+  test(`a long press on a preview of ${slug} does not lift a copy of it`, async ({ page }) => {
+    await openProject(page, slug);
+    const parts = tray(page).locator('.thumb :is(img, video)');
+    expect(await parts.count()).toBeGreaterThan(1);
+    for (const part of await parts.all()) {
+      await expect(part).toHaveCSS('pointer-events', 'none');
+      await expect(part).toHaveCSS('-webkit-user-drag', 'none');
+    }
+  });
+
+test('many previews keep their size in the gallery, and the row follows the current one', async ({ page, browserName, viewport }) => {
+  await openGallery(page, 'rethinking-spains-government-website');
+  const row = gallery(page).locator('.thumbs');
+  const previews = row.locator('.thumb');
+  await expect(previews).toHaveCount(10);
+  const last = previews.last();
+  const scrolls = viewport!.width < 700;
+  const size = scrolls ? [60, 40] : [72, 48];
+  for (const preview of await previews.all()) expect(await preview.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight])).toEqual(size);
+  if (scrolls) await expect(last).not.toBeInViewport();
+  // Each picture brings its preview into view.
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '9');
+  await expect(last).toBeInViewport({ ratio: 1 });
+  if (!scrolls) return;
+  // It stops between the arrows, and is not below one.
+  const next = (await gallery(page).locator('[data-step="1"]').boundingBox())!;
+  await expect.poll(async () => (await last.boundingBox())!.x + 60).toBeLessThanOrEqual(next.x);
+  if (browserName !== 'chromium') return;
+  // A finger moves only the row, and the picture stays.
+  const before = await row.evaluate((el) => el.scrollLeft);
+  await drag(page, await middle(row), { x: 120 });
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeLessThan(before - 60);
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '9');
+});
+
+for (const slug of ['dotworkout', 'season-colors'])
+  test(`the video of ${slug} starts again at its end`, async ({ page }) => {
+    await openGallery(page, slug);
+    const video = gallery(page).locator('.film video');
+    const play = gallery(page).locator('[data-play]');
+    if (await play.isVisible()) await play.click().catch(() => {});
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    await video.evaluate((el: HTMLVideoElement) => (el.currentTime = el.duration - 0.4));
+    // Back near the start, and it still plays without the large button.
+    const again = () => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0 && el.currentTime < el.duration / 2);
+    await expect.poll(again).toBe(true);
+    await expect(play).toBeHidden();
+    // The loop of the browser freezes on an iPhone, so the page has its own.
+    await expect(video).toHaveJSProperty('loop', false);
+    // It also starts again if it reached its end.
+    await video.evaluate((el: HTMLVideoElement) => {
+      el.ontimeupdate = null;
+      el.currentTime = el.duration - 0.4;
+    });
+    await expect.poll(again).toBe(true);
+    // Someone who stopped it near the end finds it there.
+    await video.evaluate((el: HTMLVideoElement) => {
+      el.pause();
+      el.currentTime = el.duration - 0.15;
+    });
+    await page.waitForTimeout(500);
+    expect(await video.evaluate((el: HTMLVideoElement) => el.paused && el.duration - el.currentTime < 0.3)).toBe(true);
+  });

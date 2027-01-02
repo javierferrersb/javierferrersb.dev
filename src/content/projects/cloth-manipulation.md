@@ -6,7 +6,7 @@ year: "2025"
 period: Jan 2025 – May 2025
 context: The University of Texas at Austin
 group: university
-order: 11
+order: 12
 figure: cloth
 built: [Python, PyTorch, Stable-Baselines3, Robosuite, MuJoCo, OpenCV, Optuna]
 shots:

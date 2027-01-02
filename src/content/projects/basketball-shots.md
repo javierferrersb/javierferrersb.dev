@@ -7,7 +7,7 @@ period: Jan 2025 – Apr 2025
 context: The University of Texas at Austin
 label: Group of 4
 group: university
-order: 12
+order: 13
 figure: basketball
 built: [Python, scikit-learn, TensorFlow, PyTorch, MediaPipe, OpenCV]
 details:

@@ -7,7 +7,7 @@ period: Aug 2024 – Dec 2024
 context: The University of Texas at Austin
 label: Group of 3
 group: university
-order: 13
+order: 14
 figure: chip
 built: [C, C++, STM32F401, STM32 HAL, Ceedling, Unity]
 details:

@@ -25,8 +25,8 @@ const projects = defineCollection({
     /** The technical part, in short pieces. Facts from the code or the paper of the project. The playground has none. */
     details: z.array(z.object({ name: z.string(), text: z.string() })).default([]),
     links: z.array(z.object({ label: z.string(), href: z.url() })).default([]),
-    /** Screenshots, with an optional version for dark mode. */
-    shots: z.array(z.object({ src: image(), dark: image().optional(), alt: z.string() })).default([]),
+    /** Screenshots, with an optional version for dark mode. A `whole` one is not cropped in the large row of the playground. */
+    shots: z.array(z.object({ src: image(), dark: image().optional(), alt: z.string(), whole: z.boolean().default(false) })).default([]),
     /** An upright phone recording in public/projects. */
     video: z.object({ src: z.string(), poster: image(), alt: z.string() }).optional(),
   }).refine(({ group, built, details }) => group === 'playground' || (built.length > 0 && details.length >= 3), 'Only a project of the playground can do without its technical details.'),

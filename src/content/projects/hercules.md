@@ -5,7 +5,7 @@ year: "2023"
 period: Jan 2023 – Jul 2023
 context: Universitat Politècnica de València
 group: university
-order: 14
+order: 15
 figure: ranking
 built: [TypeScript, Next.js, Tailwind CSS, Express, Prisma, MySQL, Docker, Vitest]
 shots:

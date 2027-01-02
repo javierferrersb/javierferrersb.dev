@@ -56,6 +56,12 @@
   border-radius: 10px;
   background: none;
   box-shadow: 0 0 0 1px light-dark(rgb(20 24 36 / 0.14), rgb(255 255 255 / 0.16));
+  -webkit-touch-callout: none;
+}
+/* A long press must not lift a copy of the picture, as an iPhone does to drag it to another app. */
+.thumb :is(img, video) {
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 .thumb img {
   display: block;
@@ -398,5 +404,33 @@
     z-index: 2;
     top: 12px;
     right: max(0px, env(safe-area-inset-right));
+  }
+}
+
+/* More previews than a phone has room for: they keep their size, and the row scrolls. */
+@media (max-width: 899px) {
+  .gallery .thumbs.many {
+    justify-content: safe center;
+    /* The space keeps the border of the current one whole, because the row cuts off what is outside it. */
+    margin-block: -8px;
+    padding: 22px 12px 8px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    pointer-events: auto;
+    mask: linear-gradient(90deg, transparent, #000 12px calc(100% - 12px), transparent);
+  }
+  .gallery .thumbs.many .thumb {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 699px) {
+  /* Between the arrows. At this size, a part of the next one shows that there are more. */
+  .gallery .thumbs.many {
+    margin-inline: 72px;
+  }
+  .gallery .thumbs.many .thumb {
+    width: 60px;
+    height: 40px;
   }
 }

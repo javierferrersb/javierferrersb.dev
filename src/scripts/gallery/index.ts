@@ -12,6 +12,28 @@ function rewind(video: HTMLVideoElement) {
   video.parentElement!.querySelector<HTMLElement>('[data-play]')!.hidden = false;
 }
 
+/**
+ * Plays the video again and again. Not with `loop`: on an iPhone with the player's controls, that leaves the last
+ * picture and the time 00:00 on the screen. So the video goes back a moment before its end, while it still plays.
+ */
+function repeat(video: HTMLVideoElement) {
+  let timer = 0;
+  const left = () => video.duration - video.currentTime;
+  const back = () => {
+    if (!video.paused && left() < 0.2) video.currentTime = 0;
+  };
+  video.ontimeupdate = () => {
+    clearTimeout(timer);
+    // This event comes about four times a second, so the last part needs a timer.
+    if (!video.paused && left() < 0.6) timer = window.setTimeout(back, Math.max(0, (left() - 0.08) / video.playbackRate) * 1000);
+  };
+  // If the timer was too late.
+  video.onended = () => {
+    video.currentTime = 0;
+    video.play().catch(() => {});
+  };
+}
+
 const SLIDE = 180;
 const slideOf = (slides: Element) => Math.round(slides.scrollLeft / slides.clientWidth);
 
@@ -39,7 +61,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   const index = Number(button.dataset.open);
   const gallery = project.querySelector<HTMLDialogElement>('dialog.gallery')!;
   const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
-  /** The film that plays in the page, and the same one here. Each goes on where the other one was. */
+  /** The film that plays in the page, and the same one here. After the gallery, the page goes on where the gallery was. */
   const loop = project.querySelector<HTMLVideoElement>('.show video');
   const film = loop && gallery.querySelector<HTMLVideoElement>('.film video');
   let current: ReturnType<typeof flight> | undefined;
@@ -155,10 +177,8 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   if (!reducedMotion.matches) gallery.dataset.flying = '';
   warm(project);
   loop?.pause();
-  if (film && loop.currentTime) {
-    film.preload = 'auto';
-    film.currentTime = loop.currentTime;
-  }
+  // It starts at its beginning. To move its time before an iPhone has the video can leave its player at 00:00.
+  if (film) film.preload = 'auto';
   gallery.showModal();
   slides.scrollLeft = index * slides.clientWidth;
   // A press on the video's own preview is a press on play.
@@ -199,7 +219,7 @@ export function galleries() {
     button.hidden = true;
     video.controls = true;
     video.focus({ preventScroll: true });
-    video.onended = () => rewind(video);
+    repeat(video);
     video.play().catch(() => (button.hidden = false));
   });
 
@@ -212,6 +232,12 @@ export function galleries() {
       const thumbs = target.closest('.gallery')!.querySelectorAll('[data-thumb]');
       if (thumbs[current]?.hasAttribute('aria-current')) return;
       thumbs.forEach((thumb, i) => (i === current ? thumb.setAttribute('aria-current', 'true') : thumb.removeAttribute('aria-current')));
+      // A row with many previews scrolls. The current one goes to its middle.
+      const row = thumbs[current]?.closest<HTMLElement>('.many');
+      if (row) {
+        const { offsetLeft, offsetWidth } = thumbs[current] as HTMLElement;
+        row.scrollTo({ left: offsetLeft + (offsetWidth - row.clientWidth) / 2, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      }
       // Not `disabled`: that would take the focus away, and the arrow keys with it.
       target.closest('.gallery')!.querySelectorAll<HTMLElement>('[data-step]').forEach((step) => {
         step.ariaDisabled = String(!thumbs[current + Number(step.dataset.step)]);

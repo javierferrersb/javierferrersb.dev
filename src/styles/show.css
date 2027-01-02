@@ -43,10 +43,25 @@
     z-index: 1;
   }
 }
+@media (hover: none) {
+  /* Without its own layer, Safari leaves a part of the large picture behind when a press makes it smaller. */
+  .show .thumb {
+    will-change: transform;
+  }
+}
 .show :is(img, video) {
   object-position: 0 0;
   /* Chrome does not cut a playing film at the round corners of the button. */
   border-radius: inherit;
+}
+/* A picture with two halves needs both. Its own color fills the space around it. */
+.show .whole,
+.flyer.whole {
+  background: light-dark(#eef0f4, #1c2029);
+}
+.show .whole img {
+  object-fit: contain;
+  object-position: center;
 }
 .show picture {
   display: block;
