@@ -28,7 +28,7 @@ const home = `
   .flag { filter: brightness(1.15); }
 `;
 const project = `
-  .onward, .actions, .prose, .reel, .meta, .project header .short { display: none !important; }
+  .onward, .actions, .prose, .reel, .show, .meta, .project header .short { display: none !important; }
   .wrap { width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
   .figure { width: 600px !important; height: 196px !important; margin: 0 !important; border-radius: 0 !important; }
   .project { margin: 0 !important; padding: 16px 36px 0 !important; }

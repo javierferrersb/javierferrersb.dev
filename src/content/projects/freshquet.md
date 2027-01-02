@@ -6,7 +6,7 @@ period: Sep 2022 – Jan 2023
 context: Universitat Politècnica de València
 label: Group of 6
 group: university
-order: 15
+order: 16
 figure: farmer
 built: [TypeScript, React, Tailwind CSS, MUI, Leaflet, Firebase, MongoDB]
 shots:

@@ -21,8 +21,9 @@ const picture = (src: ImageMetadata) => getImage({ src, widths: [480, 800, 1200,
 const thumb = (src: ImageMetadata) => getImage({ src, width: 260, format: 'webp' });
 
 const pictures = await Promise.all(
-  shots.map(async ({ src, dark, alt }) => ({
+  shots.map(async ({ src, dark, alt, whole }) => ({
     alt,
+    whole,
     light: await picture(src),
     dark: dark && (await picture(dark)),
     thumb: await thumb(src),
@@ -125,8 +126,8 @@ const fits = [
             <Icon name="play" still />
           </button>
         )}
-        {pictures.map(({ alt, light, dark }, i) => (
-          <button type="button" class="thumb" data-open={i + (film ? 1 : 0)} aria-haspopup="dialog" aria-label={`Open: ${alt}`} style={`--ratio: ${light.attributes.width / light.attributes.height}`}>
+        {pictures.map(({ alt, whole, light, dark }, i) => (
+          <button type="button" class:list={['thumb', { whole }]} data-open={i + (film ? 1 : 0)} aria-haspopup="dialog" aria-label={`Open: ${alt}`} style={`--ratio: ${light.attributes.width / light.attributes.height}`}>
             <picture>
               {dark && <source media="(prefers-color-scheme: dark)" srcset={dark.srcSet.attribute} sizes="640px" />}
               <img src={light.src} srcset={light.srcSet.attribute} sizes="640px" alt="" width={light.attributes.width} height={light.attributes.height} />

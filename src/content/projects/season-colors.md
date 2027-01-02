@@ -5,7 +5,7 @@ short: Android colors for each season
 year: "2026"
 period: Dec 2026
 group: playground
-order: 9
+order: 10
 figure: seasons
 links:
   - { label: Website, href: "https://season-colors.javierferrersb.dev" }

@@ -4,7 +4,7 @@ import { work } from '../src/data/profile';
 import { expect, openProject, projectsOf, test, tray } from './page';
 
 /** They have a short page, without the technical part. */
-const PLAYGROUND = ['season-colors'];
+const PLAYGROUND = ['rethinking-spains-government-website', 'season-colors'];
 
 test('no page is wider than the screen, and each project has its own page', async ({ page }) => {
   const links = (await projectsOf(page)).map(({ path }) => path);
@@ -54,7 +54,7 @@ test('each description fits on one line on a small phone', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   const notes = page.locator('a[data-slug] .row-note:visible');
-  await expect(notes).toHaveCount(16);
+  await expect(notes).toHaveCount(17);
   const long = await notes.evaluateAll((all) =>
     all.filter((note) => note.getBoundingClientRect().height > 1.9 * parseFloat(getComputedStyle(note).fontSize)).map((note) => note.textContent),
   );
@@ -211,7 +211,7 @@ test('a computer shows the full descriptions', async ({ page }) => {
 test('without a mouse, an arrow shows which rows open', async ({ page }) => {
   await page.goto('/');
   const touch = await page.evaluate(() => matchMedia('(hover: none)').matches);
-  await expect(page.locator('a.row .row-more:visible')).toHaveCount(touch ? 16 : 0);
+  await expect(page.locator('a.row .row-more:visible')).toHaveCount(touch ? 17 : 0);
   await expect(page.locator('.job .row-more')).toHaveCount(0);
 });
 
@@ -427,7 +427,7 @@ test('the home page tells search engines who it is about', async ({ page }) => {
 test('the season colors are in the playground: a short page with their links, video and screenshots', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#projects + .section h2')).toHaveText('Playground');
-  const row = page.locator('#playground a.row').first();
+  const row = page.locator('#playground a.row[data-slug="season-colors"]');
   await expect(row.locator('.row-title')).toHaveText('Material You season colors');
   await row.click();
   await expect(page).toHaveURL('/projects/season-colors/');
@@ -515,4 +515,18 @@ test('a link of an open project opens a new tab, and the project stays open', as
   await expect(tab).toHaveURL('https://apps.microsoft.com/detail/9pgp0k5fgxgz');
   await expect(tray(page)).toBeVisible();
   await expect(page).toHaveURL('/projects/trivia/');
+});
+
+test('the government website is first in the playground: a short page with its pictures, and without links', async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('#playground a.row').first();
+  await expect(row.locator('.row-title')).toHaveText('Rethinking Spain’s government website');
+  await page.goto('/projects/rethinking-spains-government-website/');
+  await expect(page.locator('.prose')).toContainText('only a mockup, and it’s not connected to the Government of Spain');
+  await expect(page.locator('.project .actions a')).toHaveCount(0);
+  await expect(page.locator('.show .thumb')).toHaveCount(10);
+  await expect(page.locator('.show .thumb').nth(1)).toHaveAccessibleName('Open: The new home page');
+  // The comparison has two halves, so the row shows all of it. It crops the others.
+  const fits = await page.locator('.show .thumb img').evaluateAll((all) => all.map((image) => getComputedStyle(image).objectFit));
+  expect(fits).toEqual(['contain', ...Array(9).fill('cover')]);
 });

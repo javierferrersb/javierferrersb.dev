@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import common from '../src/scripts/pictures/common';
 import capture from '../src/scripts/pictures/capture';
 import ranking from '../src/scripts/pictures/ranking';
 import route from '../src/scripts/pictures/route';
@@ -177,6 +178,7 @@ const RESTS: [string, Picture, number[]][] = [
   ['Cornershot', capture, [8.6, 9.4]],
   ['Roast My Run', route, [8.75, 9.5]],
   ['the season colors', seasons, [8.6, 9.4]],
+  ['the government website', common, [8.6, 9.4]],
   ['Dot Workout', watch, [8.65, 9.4]],
   // At its end, this one shows the same page in another way: the small window, as large as the first one.
   ['this website', website, [7.9]],
@@ -243,6 +245,24 @@ test('the handle of the season colors stops in each season, and the phones chang
   expect(new Set(stops.map(({ shade }) => shade)).size).toBe(4);
   // After December comes January.
   expect(at(8.4)).toEqual(stops[0]);
+});
+
+test('the three government websites join into one page, and the coat of arms comes up in it', () => {
+  const at = (t: number) => {
+    const lines = new Set<string>();
+    let dots = 0;
+    const fillRect = (x: number, y: number, width: number, height: number) => {
+      // Only the top and the bottom of a website are this long and thin.
+      if (height === 1 && width > 15) lines.add([x, y, width].map(Math.round).join());
+      if (height === 1 && width === 1) dots += 1;
+    };
+    common.draw(fakeCanvas({ calls: { fillRect } }), t, DOT);
+    return { sites: lines.size / 2, dots };
+  };
+  expect(at(0)).toEqual({ sites: 3, dots: 0 });
+  expect(at(common.still).sites).toBe(1);
+  expect(at(common.still).dots).toBeGreaterThan(150);
+  expect(at(8.4)).toEqual(at(0));
 });
 
 /** Draws the picture of this website at one moment. Gives the browser windows in it, in dots, and if it writes a name. */
