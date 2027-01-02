@@ -55,6 +55,23 @@ function go(slides: HTMLElement, index: number) {
   });
 }
 
+/** Marks the preview of the picture that shows, and the arrows that have nowhere to go. */
+function select(gallery: Element, current: number, behavior: ScrollBehavior = reducedMotion.matches ? 'instant' : 'smooth') {
+  const thumbs = gallery.querySelectorAll<HTMLElement>('[data-thumb]');
+  if (thumbs[current]?.hasAttribute('aria-current')) return;
+  thumbs.forEach((thumb, i) => (i === current ? thumb.setAttribute('aria-current', 'true') : thumb.removeAttribute('aria-current')));
+  // A row with many previews scrolls. The current one goes to its middle.
+  const row = thumbs[current]?.closest<HTMLElement>('.many');
+  if (row) {
+    const { offsetLeft, offsetWidth } = thumbs[current];
+    row.scrollTo({ left: offsetLeft + (offsetWidth - row.clientWidth) / 2, behavior });
+  }
+  // Not `disabled`: that would take the focus away, and the arrow keys with it.
+  gallery.querySelectorAll<HTMLElement>('[data-step]').forEach((step) => {
+    step.ariaDisabled = String(!thumbs[current + Number(step.dataset.step)]);
+  });
+}
+
 function open(button: HTMLElement, pressed: MouseEvent) {
   const project = button.closest('.project')!;
   const previews = [...project.querySelectorAll<HTMLElement>('.reel .thumb, .show .thumb')];
@@ -175,12 +192,14 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   // Nothing behind the gallery has to move while it covers the page.
   hush(Infinity);
   if (!reducedMotion.matches) gallery.dataset.flying = '';
-  warm(project);
+  warm(project, index);
   loop?.pause();
   // It starts at its beginning. To move its time before an iPhone has the video can leave its player at 00:00.
   if (film) film.preload = 'auto';
   gallery.showModal();
   slides.scrollLeft = index * slides.clientWidth;
+  // Now, and not with the scroll event: the previews fly down with the right one selected.
+  select(gallery, index, 'instant');
   // A press on the video's own preview is a press on play.
   const start = () => {
     if (button.matches('.thumb') && slideOf(slides) === index) slides.children[index].querySelector<HTMLElement>('[data-play]:not([hidden])')?.click();
@@ -205,7 +224,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
 export function galleries() {
   document.addEventListener('pointerover', ({ target }) => {
     const reel = (target as Element).closest('.reel, .show');
-    if (reel) warm(reel.parentElement!);
+    if (reel) warm(reel.parentElement!, Number((target as Element).closest<HTMLElement>('[data-open]')?.dataset.open ?? 0));
   });
   document.addEventListener('click', (event) => {
     const target = event.target as Element;
@@ -229,19 +248,7 @@ export function galleries() {
     ({ target }) => {
       if (!(target instanceof HTMLElement) || !target.matches('[data-slides]')) return;
       const current = slideOf(target);
-      const thumbs = target.closest('.gallery')!.querySelectorAll('[data-thumb]');
-      if (thumbs[current]?.hasAttribute('aria-current')) return;
-      thumbs.forEach((thumb, i) => (i === current ? thumb.setAttribute('aria-current', 'true') : thumb.removeAttribute('aria-current')));
-      // A row with many previews scrolls. The current one goes to its middle.
-      const row = thumbs[current]?.closest<HTMLElement>('.many');
-      if (row) {
-        const { offsetLeft, offsetWidth } = thumbs[current] as HTMLElement;
-        row.scrollTo({ left: offsetLeft + (offsetWidth - row.clientWidth) / 2, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-      }
-      // Not `disabled`: that would take the focus away, and the arrow keys with it.
-      target.closest('.gallery')!.querySelectorAll<HTMLElement>('[data-step]').forEach((step) => {
-        step.ariaDisabled = String(!thumbs[current + Number(step.dataset.step)]);
-      });
+      select(target.closest('.gallery')!, current);
       target.querySelectorAll('video').forEach((video) => target.children[current].contains(video) || video.pause());
     },
     { capture: true, passive: true },

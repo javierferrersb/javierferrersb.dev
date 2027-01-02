@@ -338,7 +338,12 @@
 .thumbs :is(.thumb:hover, [aria-current]) {
   opacity: 1;
 }
-.gallery:not([data-flying]) .thumbs [aria-current] {
+/* At once, or the border fades over from the picture of the last time. */
+.gallery[data-flying] .thumbs .thumb {
+  transition: none;
+}
+/* Also on the way down, but not on the way home, where nothing is selected. */
+.gallery:not([data-flying='home']) .thumbs [aria-current] {
   box-shadow: 0 0 0 2px var(--ink);
 }
 

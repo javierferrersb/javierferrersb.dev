@@ -3,15 +3,29 @@ import { mix } from '../math';
 /** The part of a slide that you see: the phone film or the screenshot. */
 export const itemOf = (slide: Element) => slide.querySelector<HTMLElement>('.film, img')!;
 
-/** Pictures that are decoded and drawn already, at the size of the screen, for the flight. */
-const drawn = new WeakMap<Element, HTMLCanvasElement>();
+/** Pictures that are decoded and drawn already, for the flight. */
+const drawn = new WeakMap<Element, { source: HTMLImageElement; canvas: HTMLCanvasElement }>();
 const warmed = new WeakSet<Element>();
 
-/** Loads and draws the large pictures of a project before someone opens its gallery. To do that during the flight costs frames. */
-export async function warm(project: Element) {
+function draw(source: HTMLImageElement, width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
+/**
+ * Loads and draws the large pictures of a project before someone opens its gallery, the one at `index` first.
+ * To do that during the flight costs frames.
+ */
+export async function warm(project: Element, index = 0) {
   if (warmed.has(project)) return;
   warmed.add(project);
-  for (const slide of project.querySelectorAll('.slide')) {
+  const slides = [...project.querySelectorAll('.slide')];
+  for (const slide of [...slides.splice(index, 1), ...slides]) {
     const item = itemOf(slide);
     const video = item.querySelector('video');
     const source = video ? new Image() : (item as HTMLImageElement);
@@ -24,15 +38,10 @@ export async function warm(project: Element) {
     } catch {
       continue;
     }
-    const canvas = document.createElement('canvas');
     // Not `naturalWidth`: with a `srcset`, that is the width on the page, which is blurry on a sharp screen.
     const own = video ? source.naturalWidth : Number(source.getAttribute('width'));
-    canvas.width = Math.min(own, Math.round(Math.min(innerWidth, 1400) * devicePixelRatio), 2000);
-    canvas.height = Math.round((canvas.width * source.naturalHeight) / source.naturalWidth);
-    const c = canvas.getContext('2d')!;
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(source, 0, 0, canvas.width, canvas.height);
-    drawn.set(item, canvas);
+    const width = Math.min(own, Math.round(Math.min(innerWidth, 1400) * devicePixelRatio), 2000);
+    drawn.set(item, { source, canvas: draw(source, width, Math.round((width * source.naturalHeight) / source.naturalWidth)) });
     // One picture at a time, so the page stays free between them.
     await new Promise((resolve) => setTimeout(resolve, 60));
   }
@@ -60,7 +69,11 @@ export interface Place {
  * It lies in a box as large as the slides, so that a finger can move the two in the same way.
  */
 function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement, closing: boolean) {
-  const box = item.getBoundingClientRect();
+  // On whole pixels of the screen, as the browser draws the item itself. Between two pixels, the copy is blurry.
+  const pixel = (value: number) => Math.round(value * devicePixelRatio) / devicePixelRatio;
+  const exact = item.getBoundingClientRect();
+  const [x, y] = [pixel(exact.left), pixel(exact.top)];
+  const box = new DOMRect(x, y, pixel(exact.right) - x, pixel(exact.bottom) - y);
   const around = slides.getBoundingClientRect();
   const sky = document.createElement('div');
   sky.className = 'sky';
@@ -70,7 +83,11 @@ function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement, cl
   flyer.style.cssText = `left:${box.left - around.left}px;top:${box.top - around.top}px;width:${box.width}px;height:${box.height}px;border-radius:${getComputedStyle(item).borderRadius}`;
   const video = item.querySelector('video');
   const film = closing ? video : (preview.querySelector('video') ?? video);
-  let picture: HTMLCanvasElement | HTMLImageElement | undefined = drawn.get(item);
+  const ready = drawn.get(item);
+  // With as many pixels as it gets on the screen. The browser makes a larger one smaller in a hurry, and that is blurry too.
+  const [width, height] = [Math.round(box.width * devicePixelRatio), Math.round(box.height * devicePixelRatio)];
+  if (ready && (ready.canvas.width !== width || ready.canvas.height !== height)) ready.canvas = draw(ready.source, width, height);
+  let picture: HTMLCanvasElement | HTMLImageElement | undefined = ready?.canvas;
   if (film && film.currentTime > 0 && film.readyState > 1) {
     // The film goes back with the frame that it stopped at.
     picture = document.createElement('canvas');
