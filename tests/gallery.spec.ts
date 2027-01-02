@@ -682,3 +682,16 @@ test('many previews keep their size in the gallery, and the row follows the curr
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeLessThan(before - 60);
   await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '9');
 });
+
+for (const slug of ['dotworkout', 'season-colors'])
+  test(`the video of ${slug} starts again at its end`, async ({ page }) => {
+    await openGallery(page, slug);
+    const video = gallery(page).locator('.film video');
+    const play = gallery(page).locator('[data-play]');
+    if (await play.isVisible()) await play.click().catch(() => {});
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    await video.evaluate((el: HTMLVideoElement) => (el.currentTime = el.duration - 0.4));
+    // Back near the start, and it still plays without the large button.
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0 && el.currentTime < el.duration / 2)).toBe(true);
+    await expect(play).toBeHidden();
+  });

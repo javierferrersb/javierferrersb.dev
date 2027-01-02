@@ -199,7 +199,6 @@ export function galleries() {
     button.hidden = true;
     video.controls = true;
     video.focus({ preventScroll: true });
-    video.onended = () => rewind(video);
     video.play().catch(() => (button.hidden = false));
   });
 
