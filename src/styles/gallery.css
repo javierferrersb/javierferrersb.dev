@@ -338,6 +338,10 @@
 .thumbs :is(.thumb:hover, [aria-current]) {
   opacity: 1;
 }
+/* While the gallery opens, the large picture goes over the previews, and they go over the arrows. */
+.gallery[data-flying=''] .thumbs {
+  z-index: 0;
+}
 /* At once, or the border fades over from the picture of the last time. */
 .gallery[data-flying] .thumbs .thumb {
   transition: none;

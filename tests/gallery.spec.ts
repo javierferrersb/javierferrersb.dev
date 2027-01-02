@@ -774,3 +774,24 @@ test('the previews fly down with the pressed one selected', async ({ page }) => 
   expect(seen.borders).toEqual(seen.current);
   expect(seen.borders.filter(Boolean)).toHaveLength(1);
 });
+
+for (const slug of ['quizify', 'season-colors'])
+  test(`the large picture of ${slug} has its border on the way, and goes over the small previews`, async ({ page }) => {
+    await openProject(page, slug);
+    const preview = tray(page).locator(':is(.reel, .show) .thumb').nth(1);
+    await preview.scrollIntoViewIfNeeded();
+    const seen = await preview.evaluate((el: HTMLElement) => {
+      el.click();
+      const box = document.querySelector<HTMLDialogElement>('.gallery[open]')!;
+      const order = (part: string) => Number(getComputedStyle(box.querySelector(part)!).zIndex);
+      const shadow = (part: Element) => getComputedStyle(part).boxShadow;
+      return {
+        own: shadow(box.querySelector('.flyer')!),
+        last: shadow(box.querySelectorAll('.slide')[1].querySelector('.film, img')!),
+        over: order('.sky') > order('.thumbs'),
+      };
+    });
+    expect(seen.own).toContain('0px 0px 0px 1px');
+    expect(seen.own).toBe(seen.last);
+    expect(seen.over).toBe(true);
+  });

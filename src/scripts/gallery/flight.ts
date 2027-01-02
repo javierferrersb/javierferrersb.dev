@@ -80,7 +80,8 @@ function copyOf(item: HTMLElement, preview: HTMLElement, slides: HTMLElement, cl
   sky.style.cssText = `left:${around.left}px;top:${around.top}px;width:${around.width}px;height:${around.height}px`;
   const flyer = document.createElement('div');
   flyer.className = 'flyer';
-  flyer.style.cssText = `left:${box.left - around.left}px;top:${box.top - around.top}px;width:${box.width}px;height:${box.height}px;border-radius:${getComputedStyle(item).borderRadius}`;
+  const { borderRadius, boxShadow } = getComputedStyle(item);
+  flyer.style.cssText = `left:${box.left - around.left}px;top:${box.top - around.top}px;width:${box.width}px;height:${box.height}px;border-radius:${borderRadius};box-shadow:${boxShadow}`;
   const video = item.querySelector('video');
   const film = closing ? video : (preview.querySelector('video') ?? video);
   const ready = drawn.get(item);
