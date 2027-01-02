@@ -339,7 +339,7 @@
   opacity: 1;
 }
 /* While the gallery opens, the large picture goes over the previews, and they go over the arrows. */
-.gallery[data-flying=''] .thumbs {
+.gallery[data-flying=''] :is(.thumbs, .gallery-step) {
   z-index: 0;
 }
 /* At once, or the border fades over from the picture of the last time. */

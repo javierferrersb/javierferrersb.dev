@@ -789,9 +789,12 @@ for (const slug of ['quizify', 'season-colors'])
         own: shadow(box.querySelector('.flyer')!),
         last: shadow(box.querySelectorAll('.slide')[1].querySelector('.film, img')!),
         over: order('.sky') > order('.thumbs'),
+        // The same number, and the previews come later in the page, so they are in front.
+        arrows: order('.gallery-step') === order('.thumbs'),
       };
     });
     expect(seen.own).toContain('0px 0px 0px 1px');
     expect(seen.own).toBe(seen.last);
     expect(seen.over).toBe(true);
+    expect(seen.arrows).toBe(true);
   });
