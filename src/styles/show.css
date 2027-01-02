@@ -43,6 +43,12 @@
     z-index: 1;
   }
 }
+@media (hover: none) {
+  /* Without its own layer, Safari leaves a part of the large picture behind when a press makes it smaller. */
+  .show .thumb {
+    will-change: transform;
+  }
+}
 .show :is(img, video) {
   object-position: 0 0;
   /* Chrome does not cut a playing film at the round corners of the button. */

@@ -149,8 +149,8 @@ export function flight(gallery: HTMLElement, previews: HTMLElement[], index: num
   };
 
   gallery.append(sky);
-  // A large preview shows its picture from the left corner, and a small one shows the middle.
-  if (big && !whole) picture.style.transformOrigin = '0 0';
+  // A large preview shows its picture from the left corner, and a small one from the middle of its top. A whole one is in the middle.
+  if (big) picture.style.transformOrigin = whole ? '50% 50%' : '0 0';
   flyer.classList.toggle('whole', whole);
   item.style.visibility = 'hidden';
   previews.forEach((preview, i) => (preview.style.visibility = big && i !== index ? '' : 'hidden'));

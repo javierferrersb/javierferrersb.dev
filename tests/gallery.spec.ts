@@ -607,3 +607,52 @@ test('the arrows of the playground stop at each picture, and the zoom under the 
   }
   expect((await stops(page))[0]).toBe(0);
 });
+
+test('the whole picture of the playground opens from its place and closes to it, without a jump or a stretch', async ({ page }) => {
+  await openProject(page, 'rethinking-spains-government-website');
+  const button = tray(page).locator('.show .whole');
+  await button.scrollIntoViewIfNeeded();
+  await expect.poll(() => button.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  /** Presses something, and finds the flying picture at the start or at the end of its way. */
+  const fly = (press: string, end: boolean) =>
+    page.evaluate(
+      ({ press, end }) => {
+        document.querySelector<HTMLElement>(press)!.click();
+        const sky = document.querySelector('.sky')!;
+        const all = sky.getAnimations({ subtree: true });
+        all.forEach((animation) => {
+          animation.pause();
+          animation.currentTime = end ? Number(animation.effect!.getComputedTiming().endTime) : 0;
+        });
+        const { x, y, width, height } = sky.querySelector('.flyer > *')!.getBoundingClientRect();
+        all.forEach((animation) => animation.play());
+        return [x, y, width, height];
+      },
+      { press, end },
+    );
+  // What the preview shows: all of the picture, in the middle of the frame.
+  const home = await button.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const img = el.querySelector('img')!;
+    const shape = Number(img.getAttribute('width')) / Number(img.getAttribute('height'));
+    const [w, h] = [Math.min(width, height * shape), Math.min(height, width / shape)];
+    return [x + (width - w) / 2, y + (height - h) / 2, w, h];
+  });
+  const first = await fly('.tray .show .whole', false);
+  first.forEach((value, i) => expect(Math.abs(value - home[i])).toBeLessThan(2));
+  await still(page);
+  const last = await fly('.gallery[open] [data-gallery-close]', true);
+  last.forEach((value, i) => expect(Math.abs(value - home[i])).toBeLessThan(2));
+  await expect(gallery(page)).toHaveCount(0);
+});
+
+for (const slug of ['season-colors', 'fluenttasks'])
+  test(`a long press on a preview of ${slug} does not lift a copy of it`, async ({ page }) => {
+    await openProject(page, slug);
+    const parts = tray(page).locator('.thumb :is(img, video)');
+    expect(await parts.count()).toBeGreaterThan(1);
+    for (const part of await parts.all()) {
+      await expect(part).toHaveCSS('pointer-events', 'none');
+      await expect(part).toHaveCSS('-webkit-user-drag', 'none');
+    }
+  });

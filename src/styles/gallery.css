@@ -56,6 +56,12 @@
   border-radius: 10px;
   background: none;
   box-shadow: 0 0 0 1px light-dark(rgb(20 24 36 / 0.14), rgb(255 255 255 / 0.16));
+  -webkit-touch-callout: none;
+}
+/* A long press must not lift a copy of the picture, as an iPhone does to drag it to another app. */
+.thumb :is(img, video) {
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 .thumb img {
   display: block;
