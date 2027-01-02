@@ -194,7 +194,7 @@ const fits = [
         </>
       )}
       {thumbs.length > 1 && (
-        <div class="thumbs">
+        <div class:list={['thumbs', { many: thumbs.length > 5 }]}>
           {thumbs.map(({ alt, light, dark, film }, i) => (
             <button type="button" class="thumb" data-thumb={i} aria-label={`Show: ${alt}`} aria-current={i === 0 ? 'true' : undefined}>
               <picture>

@@ -656,3 +656,29 @@ for (const slug of ['season-colors', 'fluenttasks'])
       await expect(part).toHaveCSS('-webkit-user-drag', 'none');
     }
   });
+
+test('many previews keep their size in the gallery, and the row follows the current one', async ({ page, browserName, viewport }) => {
+  await openGallery(page, 'rethinking-spains-government-website');
+  const row = gallery(page).locator('.thumbs');
+  const previews = row.locator('.thumb');
+  await expect(previews).toHaveCount(10);
+  const last = previews.last();
+  const scrolls = viewport!.width < 700;
+  const size = scrolls ? [60, 40] : [72, 48];
+  for (const preview of await previews.all()) expect(await preview.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight])).toEqual(size);
+  if (scrolls) await expect(last).not.toBeInViewport();
+  // Each picture brings its preview into view.
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '9');
+  await expect(last).toBeInViewport({ ratio: 1 });
+  if (!scrolls) return;
+  // It stops between the arrows, and is not below one.
+  const next = (await gallery(page).locator('[data-step="1"]').boundingBox())!;
+  await expect.poll(async () => (await last.boundingBox())!.x + 60).toBeLessThanOrEqual(next.x);
+  if (browserName !== 'chromium') return;
+  // A finger moves only the row, and the picture stays.
+  const before = await row.evaluate((el) => el.scrollLeft);
+  await drag(page, await middle(row), { x: 120 });
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeLessThan(before - 60);
+  await expect(gallery(page).locator(current)).toHaveAttribute('data-thumb', '9');
+});

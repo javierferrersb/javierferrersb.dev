@@ -212,6 +212,12 @@ export function galleries() {
       const thumbs = target.closest('.gallery')!.querySelectorAll('[data-thumb]');
       if (thumbs[current]?.hasAttribute('aria-current')) return;
       thumbs.forEach((thumb, i) => (i === current ? thumb.setAttribute('aria-current', 'true') : thumb.removeAttribute('aria-current')));
+      // A row with many previews scrolls. The current one goes to its middle.
+      const row = thumbs[current]?.closest<HTMLElement>('.many');
+      if (row) {
+        const { offsetLeft, offsetWidth } = thumbs[current] as HTMLElement;
+        row.scrollTo({ left: offsetLeft + (offsetWidth - row.clientWidth) / 2, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      }
       // Not `disabled`: that would take the focus away, and the arrow keys with it.
       target.closest('.gallery')!.querySelectorAll<HTMLElement>('[data-step]').forEach((step) => {
         step.ariaDisabled = String(!thumbs[current + Number(step.dataset.step)]);
