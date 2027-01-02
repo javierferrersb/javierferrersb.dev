@@ -61,7 +61,7 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   const index = Number(button.dataset.open);
   const gallery = project.querySelector<HTMLDialogElement>('dialog.gallery')!;
   const slides = gallery.querySelector<HTMLElement>('[data-slides]')!;
-  /** The film that plays in the page, and the same one here. Each goes on where the other one was. */
+  /** The film that plays in the page, and the same one here. After the gallery, the page goes on where the gallery was. */
   const loop = project.querySelector<HTMLVideoElement>('.show video');
   const film = loop && gallery.querySelector<HTMLVideoElement>('.film video');
   let current: ReturnType<typeof flight> | undefined;
@@ -177,10 +177,8 @@ function open(button: HTMLElement, pressed: MouseEvent) {
   if (!reducedMotion.matches) gallery.dataset.flying = '';
   warm(project);
   loop?.pause();
-  if (film && loop.currentTime) {
-    film.preload = 'auto';
-    film.currentTime = loop.currentTime;
-  }
+  // It starts at its beginning. To move its time before an iPhone has the video can leave its player at 00:00.
+  if (film) film.preload = 'auto';
   gallery.showModal();
   slides.scrollLeft = index * slides.clientWidth;
   // A press on the video's own preview is a press on play.

@@ -487,6 +487,26 @@ test('the playground shows its pictures large, in a row that goes on at the side
   await expect(row.locator('[data-scroll="-1"]')).toBeVisible();
 });
 
+test('the time of the film in the gallery does not move before the film plays', async ({ page }) => {
+  await openProject(page, 'season-colors');
+  const first = tray(page).locator('.show .thumb').first();
+  await first.scrollIntoViewIfNeeded();
+  // The small one is not at its start, so there is a place to go on from.
+  await expect.poll(() => first.locator('video').evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0.5);
+  const film = page.locator('.gallery .film video');
+  await film.first().evaluate((el: HTMLVideoElement) => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    for (const name of ['seeking', 'playing']) el.addEventListener(name, () => seen.push(name));
+  });
+  await first.click();
+  const time = () => gallery(page).locator('.film video').evaluate((el: HTMLVideoElement) => el.currentTime);
+  await expect.poll(time).toBeGreaterThan(0.3);
+  const before = await time();
+  await expect.poll(time).toBeGreaterThan(before + 0.5);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen[0])).toBe('playing');
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).not.toContain('seeking');
+});
+
 test('the film of the playground plays by itself, goes on in the gallery, and then in the row again', async ({ page }) => {
   await openProject(page, 'season-colors');
   const first = tray(page).locator('.show .thumb').first();
