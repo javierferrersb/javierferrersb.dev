@@ -169,7 +169,7 @@ const fits = [
         {film && (
           <div class="slide">
             <div class="film" style={`--shape: ${film.poster.attributes.width} / ${film.poster.attributes.height}`}>
-              <video src={film.src} poster={film.poster.src} width={film.poster.attributes.width} height={film.poster.attributes.height} muted loop playsinline preload="none" aria-label={film.alt}></video>
+              <video src={film.src} poster={film.poster.src} width={film.poster.attributes.width} height={film.poster.attributes.height} muted playsinline preload="none" aria-label={film.alt}></video>
               <button type="button" class="play" data-play aria-label="Play the video">
                 <Icon name="play" still />
               </button>

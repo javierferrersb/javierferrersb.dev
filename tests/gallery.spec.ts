@@ -692,6 +692,22 @@ for (const slug of ['dotworkout', 'season-colors'])
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
     await video.evaluate((el: HTMLVideoElement) => (el.currentTime = el.duration - 0.4));
     // Back near the start, and it still plays without the large button.
-    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0 && el.currentTime < el.duration / 2)).toBe(true);
+    const again = () => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0 && el.currentTime < el.duration / 2);
+    await expect.poll(again).toBe(true);
     await expect(play).toBeHidden();
+    // The loop of the browser freezes on an iPhone, so the page has its own.
+    await expect(video).toHaveJSProperty('loop', false);
+    // It also starts again if it reached its end.
+    await video.evaluate((el: HTMLVideoElement) => {
+      el.ontimeupdate = null;
+      el.currentTime = el.duration - 0.4;
+    });
+    await expect.poll(again).toBe(true);
+    // Someone who stopped it near the end finds it there.
+    await video.evaluate((el: HTMLVideoElement) => {
+      el.pause();
+      el.currentTime = el.duration - 0.15;
+    });
+    await page.waitForTimeout(500);
+    expect(await video.evaluate((el: HTMLVideoElement) => el.paused && el.duration - el.currentTime < 0.3)).toBe(true);
   });

@@ -12,6 +12,28 @@ function rewind(video: HTMLVideoElement) {
   video.parentElement!.querySelector<HTMLElement>('[data-play]')!.hidden = false;
 }
 
+/**
+ * Plays the video again and again. Not with `loop`: on an iPhone with the player's controls, that leaves the last
+ * picture and the time 00:00 on the screen. So the video goes back a moment before its end, while it still plays.
+ */
+function repeat(video: HTMLVideoElement) {
+  let timer = 0;
+  const left = () => video.duration - video.currentTime;
+  const back = () => {
+    if (!video.paused && left() < 0.2) video.currentTime = 0;
+  };
+  video.ontimeupdate = () => {
+    clearTimeout(timer);
+    // This event comes about four times a second, so the last part needs a timer.
+    if (!video.paused && left() < 0.6) timer = window.setTimeout(back, Math.max(0, (left() - 0.08) / video.playbackRate) * 1000);
+  };
+  // If the timer was too late.
+  video.onended = () => {
+    video.currentTime = 0;
+    video.play().catch(() => {});
+  };
+}
+
 const SLIDE = 180;
 const slideOf = (slides: Element) => Math.round(slides.scrollLeft / slides.clientWidth);
 
@@ -199,6 +221,7 @@ export function galleries() {
     button.hidden = true;
     video.controls = true;
     video.focus({ preventScroll: true });
+    repeat(video);
     video.play().catch(() => (button.hidden = false));
   });
 
